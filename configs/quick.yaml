@@ -1,0 +1,11 @@
+# A first look with 24 people (about 40 GB to fetch). Not enough people for conclusions.
+name: quick
+people: 24
+folds: 2
+seeds: 1
+fewer_people: [5, 10]
+draws_of_people: 1
+steps: 1000
+batch: 504
+tuning:
+  - {front: features, rate: 0.002, width: 128}

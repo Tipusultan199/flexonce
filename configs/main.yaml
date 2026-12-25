@@ -1,0 +1,15 @@
+# The study. Settled before any test person was looked at; see docs/ANALYSIS_PLAN.md.
+name: main
+folds: 5
+seeds: 2
+fewer_people: [10, 20, 40, 80]
+draws_of_people: 3
+steps: 4000
+batch: 504
+tuning:
+  - {front: features, rate: 0.001, width: 128}
+  - {front: features, rate: 0.002, width: 192}
+  - {front: features, rate: 0.003, width: 256}
+  - {front: raw, rate: 0.001, width: 128}
+  - {front: raw, rate: 0.002, width: 192}
+  - {front: raw, rate: 0.003, width: 256}

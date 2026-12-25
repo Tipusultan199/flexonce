@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: If you use this code, please cite it, and please cite the dataset it is built on.
+title: "FlexOnce: teach a muscle-sensing wristband a new hand sign by showing it once"
+type: software
+authors:
+  - given-names: Tipu
+    family-names: Sultan
+license: MIT
+repository-code: "https://github.com/Tipusultan199/flexonce"
+version: 0.1.0
+date-released: 2026-12-25
+references:
+  - type: article
+    title: "emg2pose: A Large and Diverse Benchmark for Surface Electromyographic Hand Pose Estimation"
+    url: "https://arxiv.org/abs/2412.02725"
+    authors:
+      - name: The dataset authors, as listed in the paper
