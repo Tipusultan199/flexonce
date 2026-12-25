@@ -1,0 +1,18 @@
+{
+ "decisions": 15,
+ "computer": "x86_64",
+ "runs": {
+  "PyTorch": {
+   "largest_difference": 2.4586915969848633e-07,
+   "ms_median": 1.813818234950304,
+   "ms_p99": 1.878701923415065
+  },
+  "ONNX Runtime": {
+   "largest_difference": 2.980232238769531e-07,
+   "ms_median": 0.8035264909267426,
+   "ms_p99": 0.8556196838617326
+  }
+ },
+ "problems": {},
+ "onnx_kilobytes": 524.785
+}
