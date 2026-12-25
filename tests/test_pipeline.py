@@ -46,6 +46,8 @@ def test_real_turns_and_dead_electrodes_are_looked_at_apart(finished):
     position, contact = s["where needed"]["position"], s["where needed"]["contact"]
     for groups in (position, contact):  # every pair of wears is in exactly one group
         assert sum(g["pairs"] for g in groups.values()) == s["study"]["wear_pairs"]
+    assert sum(v["pairs"] for v in s["where needed"]["sizes"]) == s["study"]["wear_pairs"]
+    assert 0 < s["study"]["minutes_apart"]["low"] <= s["study"]["minutes_apart"]["median"] and s["study"]["sign_windows"] > 0
     far = position["one electrode or more apart"]
     assert far["pairs"] > 0 and far["gain"]["difference"] > 0.05
     assert far["methods"]["FlexOnce"]["mean"] - far["methods"]["without turning back"]["mean"] == pytest.approx(far["gain"]["difference"])

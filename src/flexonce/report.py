@@ -208,7 +208,7 @@ def tables(s: dict) -> str:
     if not s["complete"]:
         t += ["**The comparison networks are not (all) trained yet. This is an intermediate report.**", ""]
     t += [f"{st['test_people']} test people ({st['test_hands']} wrists, {st['wear_pairs']} ordered pairs of wears), {st['folds']} folds; {st['design_people']} other people were used for all design choices and are not in any number below. "
-          f"Data: {d['recordings']:,} recordings, {d['hours']:.0f} hours, {d['wears']:,} wears; {100 * d['with_dead_electrodes']:.0f}% of the wears have electrodes without contact. In {100 * d['with_gaps']:.0f}% of the recordings the band lost short pieces of signal ({100 * d['lost_share']:.2f}% of all time). Guessing gives {100 * st['chance']:.0f}%. Intervals: 95% over people.", "",
+          f"Data: {d['recordings']:,} recordings, {d['hours']:.0f} hours, {d['wears']:,} wears; {100 * d['with_dead_electrodes']:.0f}% of the wears have electrodes without contact. In {100 * d['with_gaps']:.0f}% of the recordings the band lost short pieces of signal ({100 * d['lost_share']:.2f}% of all time). Guessing gives {100 * st['chance']:.0f}%. Intervals: 95% over people." + (f" The two wears of a pair started {st['minutes_apart']['median']:.0f} minutes apart ({st['minutes_apart']['low']:.0f} to {st['minutes_apart']['high']:.0f} minutes in 90% of the pairs), and {st['sign_windows']:,} windows of the new signs were used." if "minutes_apart" in st else ""), "",
           "## Five new signs, band taken off and put on again", "", "| Method | 1 example | 5 examples | same wear, 1 example |", "|---|---|---|---|"]
     order = ["FlexOnce", "signal features", *NETS.values(), *(f"{v} + our steps" for v in NETS.values())]
     for k in [k for k in order if k in m]:
@@ -241,6 +241,7 @@ def tables(s: dict) -> str:
             if g["pairs"]:
                 q = g["methods"]
                 t.append(f"| {k} | {g['pairs']} | {g['people']} | {_pc(q['FlexOnce'])} | {_pc(q['without turning back'])} | {_diff(g['gain'])} |" + (f" {_pc(q[NETS['contrast']])} |" if NETS["contrast"] in q else ""))
+        t += ["", "All distances that were found, in electrodes (22.5° each), and the pairs of wears: " + ", ".join(f"{v['electrodes']:g}: {v['pairs']}" for v in w["sizes"]) + "."]
         t += ["", "| Electrodes | Pairs of wears | People | FlexOnce | without dead-electrode repair | The repair adds |", "|---|---|---|---|---|---|"]
         t += [f"| {k} | {g['pairs']} | {g['people']} | {_pc(g['methods']['FlexOnce'])} | {_pc(g['methods']['without dead-electrode repair'])} | {_diff(g['gain'])} |" for k, g in w["contact"].items() if g["pairs"]]
     t += ["", "## Self-registration (no hand signs needed for these checks)", "", "| Check | Result |", "|---|---|",

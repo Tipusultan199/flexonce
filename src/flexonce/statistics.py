@@ -147,6 +147,7 @@ def _where_needed(raw: Raw, wears: pd.DataFrame, dead: np.ndarray) -> dict:
     apart[wears.mirrored.values[b] != wears.mirrored.values[a]] = 8  # found the wrong way round (very rare)
     gone = dead[a] | dead[b]
     return dict(
+        sizes=[dict(electrodes=float(k), pairs=len(g), FlexOnce=float(g.FlexOnce.mean()), without=float(g["without turning back"].mean())) for k, g in d.groupby(apart)],
         position={k: _group(d[ok], "without turning back", nets) for k, ok in (("the same place", apart < 0.25), ("half an electrode apart", (apart > 0.25) & (apart < 0.75)), ("one electrode or more apart", apart > 0.75))},
         contact={k: _group(d[ok], "without dead-electrode repair") for k, ok in (("all electrodes worked in both wears", ~gone), ("an electrode without contact in at least one of them", gone))},
     )
@@ -208,6 +209,10 @@ def summarize(out: Path, folder: Path) -> dict:
     lost = rec.lost_ms if "lost_ms" in rec else pd.Series(0, rec.index)
     s["data"] = dict(people=int(rec.user.nunique()), recordings=len(rec), hours=float(rec.frames.sum() / 180000), wears=len(wears), with_dead_electrodes=float(dead.mean()),
                      with_gaps=float((lost > 0).mean()), lost_share=float(lost.sum() / rec.frames.sum() / 20))
+    minutes = np.abs(wears.start.values[a.test] - wears.start.values[a.teach]) / 60
+    s["study"]["minutes_apart"] = dict(median=float(np.median(minutes)), low=float(np.quantile(minutes, 0.05)), high=float(np.quantile(minutes, 0.95)))
+    win = pd.read_csv(folder / "windows.csv.gz", usecols=["wear", "kind"])
+    s["study"]["sign_windows"] = int((win.kind[win.wear.isin({*a.teach, *a.test})] == "sign").sum())
     s["signs"] = {g: _ci(per_person(a.dropna(subset=[g]), g)[g]) for g in SIGNS}
     c = pd.DataFrame(main["confusion"])
     tables = np.stack(c.table[c.who == "test"].values).sum(0)
