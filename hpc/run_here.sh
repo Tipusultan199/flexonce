@@ -17,7 +17,7 @@ if ! .venv/bin/python -c "import flexonce" 2> /dev/null; then
     echo "The setup in this folder does not work on $(hostname). Run it again here:  bash hpc/setup_env.sh"; exit 1
 fi
 NAME=$(sed -n 's/^name: *//p' "$CONFIG")
-for f in logs/*.pid; do  # two runs of one study in one folder would do the same work twice
+for f in "$PWD"/logs/*.pid; do  # two runs of one study in one folder would do the same work twice
     [ -f "$f" ] || continue
     read -r PID WHERE WHAT < "$f" || true
     if [ "$WHERE" = "$(hostname)" ] && [ "$WHAT" = "$NAME" ] && kill -0 "$PID" 2> /dev/null; then
@@ -34,7 +34,7 @@ if [ -n "$FREE" ] && [ -z "${CUDA_VISIBLE_DEVICES:-}" ]; then
     export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$PICK
 fi
 export SLURM_SUBMIT_DIR=$PWD  # a JupyterLab session is itself a SLURM job, started from another folder
-LOG=logs/$NAME-$(hostname | cut -d. -f1)-$(date +%m%d-%H%M%S)
+LOG=$PWD/logs/$NAME-$(hostname | cut -d. -f1)-$(date +%m%d-%H%M%S)
 START=(nohup); if command -v setsid > /dev/null; then START=(setsid nohup); fi
 CONFIG=$CONFIG "${START[@]}" bash hpc/run.sbatch > "$LOG.out" 2>&1 < /dev/null &
 echo "$! $(hostname) $NAME" > "$LOG.pid"
