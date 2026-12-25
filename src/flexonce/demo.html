@@ -79,8 +79,8 @@ input[type="range"] { accent-color: var(--ink); }
 .three canvas, #fit { display: block; width: 100%; height: 170px; }
 #fit { height: 150px; }
 .note { border-left: 3px solid var(--wrong); padding: 2px 0 2px 12px; margin: 12px 0; }
-.about p + p, .about ul { margin: 8px 0 0; }
-.about ul { padding-left: 20px; }
+.about p + p { margin: 8px 0 0; }
+.only main { padding: 8px; } .only main > :not(.two) { display: none; } .only .two { margin-top: 0; } .only .two .card { margin-top: 0; } .only.still #play { visibility: hidden; }
 a { color: inherit; }
 @media (max-width: 860px) { .two { grid-template-columns: 1fr; } .three { grid-template-columns: 1fr; } }
 @media (max-width: 620px) { h1 { font-size: 24px; } .signs { grid-template-columns: repeat(3, 1fr); } .use { grid-template-columns: 1fr 1fr; } .use > :nth-child(2) { grid-column: 1 / -1; order: -1; } }
@@ -105,7 +105,7 @@ a { color: inherit; }
       <label class="slider small"><span>Turn</span><input id="turn" type="range" min="0" max="15" step="1" value="0" aria-label="Turn the band by this many electrodes"><span class="num" id="turnText" style="min-width:5.6em"></span></label>
       <div class="row" style="margin-top:10px"><button id="flip" type="button" aria-pressed="false">Wrong way round</button><button id="random" type="button">Surprise me</button></div>
       <label class="switch"><input id="find" type="checkbox" checked role="switch"> The band finds its own position</label>
-      <p class="small muted" id="found" style="margin:6px 0 12px; min-height:3em"></p>
+      <p class="small muted" id="found" style="margin:6px 0 12px; min-height:4.5em"></p>
       <h3>How well does each turn fit?</h3>
       <canvas id="fit" role="img" aria-label="Likeness of the wrist pattern now and in the first wear, for every turn"></canvas>
     </section>
@@ -464,7 +464,7 @@ function drawLive(d, step) {  // how strong the signal is right now, as bars aro
   const q = pieceSignals[d.piece];
   for (let p = 0; p < E; p++) {
     let s = 0; for (let n = 0; n < 120; n++) { const v = LOUD[q[(Math.max(step * HOP - 120, 0) + n) * E + p] + 127]; s += v * v; }
-    live[p] += 0.5 * (Math.min(Math.sqrt(s / 120) / (0.16 * DATA.top), 1) - live[p]);
+    live[p] += (state.playing ? 0.5 : 1) * (Math.min(Math.sqrt(s / 120) / (0.16 * DATA.top), 1) - live[p]);
   }
   for (let e = 0; e < E; e++) { const p = place(e), a = angleOf(p), r = 12 + 24 * live[p], bar = $(`live${e}`); bar.setAttribute("x1", 108 * Math.cos(a)); bar.setAttribute("y1", 96 * Math.sin(a)); bar.setAttribute("x2", (99 + r) * Math.cos(a)); bar.setAttribute("y2", (87 + r) * Math.sin(a)); }
 }
@@ -545,9 +545,9 @@ function drawNow() {
 }
 function drawAll() {
   drawRing(); drawPosition(); drawNow();
-  const found = state.wear.found, turned = mod(found.turn, E), words = n => n === 0 ? "as in the first wear" : `turned by ${n} electrode${n === 1 ? "" : "s"}`;
+  const found = state.wear.found, turned = mod(found.turn, E), words = [found.mirrored ? "the wrong way round" : "", turned ? `turned by ${turned} electrode${turned === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ") || "as in the first wear";
   $("turnText").textContent = state.turn ? `${state.turn} of 16` : "not turned";
-  $("found").textContent = state.find ? `Found from ordinary movement: ${words(turned)}${found.mirrored ? ", and the wrong way round" : ""}. The patterns fit with ${found.fit.toFixed(2)} (1 is the same).` : "Switched off: the band believes that it sits as in the first wear.";
+  $("found").textContent = state.find ? `Found from ordinary movement: it sits ${words}. The patterns fit with ${found.fit.toFixed(2)} (1 is the same).` : "Switched off: the band believes that it sits as in the first wear.";
   $("score").textContent = `${Math.round(100 * share(state.answers))}%`;
   $("scoreText").textContent = "of these moments are recognized, from one example per sign";
   $("other").textContent = !state.turn && !state.flip ? "Now turn the band in step 2. Guessing gives 20%." : `${state.find ? "Without" : "With"} finding its position it would be ${Math.round(100 * state.other)}%. Guessing gives 20%.`;
@@ -601,7 +601,8 @@ if (DATA.note) { $("design").hidden = false; $("design").textContent = DATA.note
 DATA.signs.forEach(s => s.show());
 setTimeout(() => {
   prepare();
-  const start = new URLSearchParams(location.hash.slice(1));  // a link to a certain state: #turn=5&flip=1&find=0&at=120&still=1
+  const start = new URLSearchParams(location.hash.slice(1));  // a link to a certain state: #turn=5&flip=1&find=0&at=120&still=1, and with &only=1 without the text around it
+  for (const word of ["only", "still"]) document.body.classList.toggle(word, start.has(word));
   change({ turn: mod(+start.get("turn") || 0, E), flip: start.get("flip") === "1", find: start.get("find") !== "0", at: Math.min(+start.get("at") || 0, decisions.length - 1) });
   recalculate();
   const worst = compareWithPython(), pc = v => `${Math.round(100 * v)}%`;
