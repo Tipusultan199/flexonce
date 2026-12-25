@@ -69,4 +69,11 @@ Shown with intervals and without claims of significance:
 
 ## Changes after this date
 
-None yet.
+The study ran on 2026-12-25 as planned. The five main questions, the main outcome, the people and the statistics were not changed.
+
+Added on the same day, **after the results had been seen**. All of it is descriptive and calculated from the same raw results:
+
+- the accuracy split by how far apart the band really sat in the two wears, and by electrodes without contact. The plan had only simulated turns and the average over all wears, in which the band mostly sat in the same place;
+- what our steps add to each network, and the results of the two random starting points apart;
+- the methods at the same rate of false activations;
+- left and right wrists apart.

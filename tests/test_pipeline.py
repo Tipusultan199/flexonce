@@ -2,9 +2,11 @@
 
 import json
 import pickle
+import shutil
 import zipfile
 
 import numpy as np
+import pytest
 from conftest import ROOT, call
 
 from flexonce import cli, study
@@ -27,6 +29,30 @@ def test_report_is_complete(finished):
     assert "nan" not in text.lower().split() and "not (all) trained yet" not in text
     for f in ("main", "any_position", "more"):
         assert (finished / "figures" / f"{f}.png").stat().st_size > 20_000
+
+
+def test_a_first_report_comes_before_the_networks(finished, folder, tmp_path):
+    out = tmp_path / "early"
+    shutil.copytree(finished, out, ignore=shutil.ignore_patterns("nets", "tuning", "figures", "summary.json", "RESULTS.md"))
+    cli.finish(folder, out, str(tmp_path / "early.zip"))
+    text = (out / "RESULTS.md").read_text(encoding="utf-8")
+    assert "not (all) trained yet" in text and "signal features" in text and "contrastive network" not in text
+    assert "early/RESULTS.md" in zipfile.ZipFile(tmp_path / "early.zip").namelist()
+
+
+def test_real_turns_and_dead_electrodes_are_looked_at_apart(finished):
+    """In the made-up data the band really sits differently in some wears. There, turning the ring back must help."""
+    s = json.loads((finished / "summary.json").read_text(encoding="utf-8"))
+    position, contact = s["where needed"]["position"], s["where needed"]["contact"]
+    for groups in (position, contact):  # every pair of wears is in exactly one group
+        assert sum(g["pairs"] for g in groups.values()) == s["study"]["wear_pairs"]
+    far = position["one electrode or more apart"]
+    assert far["pairs"] > 0 and far["gain"]["difference"] > 0.05
+    assert far["methods"]["FlexOnce"]["mean"] - far["methods"]["without turning back"]["mean"] == pytest.approx(far["gain"]["difference"])
+    if position["the same place"]["pairs"]:
+        assert abs(position["the same place"]["gain"]["difference"]) < far["gain"]["difference"]
+    text = (finished / "RESULTS.md").read_text(encoding="utf-8")
+    assert "one electrode or more apart | " + str(far["pairs"]) in text
 
 
 def test_zip_holds_no_recordings_and_no_single_windows(finished):

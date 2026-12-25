@@ -1,7 +1,9 @@
 """One small made-up dataset for all tests: eight people, ten wrists, three wears each."""
 
 import os
+import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 os.environ.setdefault("OMP_NUM_THREADS", "2")
@@ -10,6 +12,8 @@ import pytest
 import torch
 
 from flexonce import cli, dataset, study, synthetic
+from flexonce.config import Config
+from flexonce.machine import cpus
 
 ROOT = Path(__file__).parents[1]
 
@@ -37,10 +41,17 @@ def learned(data, folder):
     return t, study.total({h: study.learn_hand((h, study.Recipe(), t)) for h in hands}, hands).solve()
 
 
-def call(folder, out, *more):
+def command(folder, out, *more) -> list[str]:
     """``flexonce run`` with the small settings. The networks use the graphics card if there is one, so the setup on a cluster tests it."""
-    before, device = sys.argv, "cuda" if torch.cuda.is_available() else "cpu"
-    sys.argv = ["flexonce", "run", "-c", str(ROOT / "configs/smoke.yaml"), "--data", str(folder), "--out", str(out), "--device", device, "--zip", str(out.parent / "results.zip"), *more]
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device == "cpu" and cpus() >= 8:  # small networks: several at a time with few threads each are faster than one with many
+        more = ("--workers", str(min(8, cpus() // 2)), *more)
+    return ["run", "-c", str(ROOT / "configs/smoke.yaml"), "--data", str(folder), "--out", str(out), "--device", device, "--zip", str(out.parent / "results.zip"), *more]
+
+
+def call(folder, out, *more):
+    before = sys.argv
+    sys.argv = ["flexonce", *command(folder, out, *more)]
     try:
         cli.main()
     finally:
@@ -49,7 +60,17 @@ def call(folder, out, *more):
 
 @pytest.fixture(scope="session")
 def finished(folder, tmp_path_factory):
-    """The whole study on the made-up people."""
+    """The whole study on the made-up people. The closed-form part and the networks do not need each other: they run at the same time."""
     out = tmp_path_factory.mktemp("study") / "smoke"
-    call(folder, out)
+    call(folder, out, "--stages", "build")
+    cli._settle(out, Config.load(ROOT / "configs/smoke.yaml"))
+    nets = subprocess.Popen([sys.executable, "-m", "flexonce", *command(folder, out, "--stages", "nets")], cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
+    try:
+        with warnings.catch_warnings():  # "who is wearing it?" has nobody to compare the only left wrist with
+            warnings.filterwarnings("ignore", "Mean of empty slice|invalid value encountered", RuntimeWarning)
+            call(folder, out, "--stages", "closed")
+        assert nets.wait(timeout=1200) == 0
+    finally:
+        nets.kill()
+    call(folder, out)  # as on the cluster when it is started again: everything is there, and the report follows
     return out

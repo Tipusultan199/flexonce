@@ -15,7 +15,7 @@ from matplotlib.lines import Line2D
 
 from .evaluate import GRID
 from .signs import SIGNS
-from .statistics import NETS, summarize
+from .statistics import NETS, found_at, summarize
 
 INK, MUTED, GRID_LINE, AXIS, PALE = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#9a9a9a"
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
@@ -56,11 +56,6 @@ def _percent(ax, axis: str = "y") -> None:
     getattr(ax, f"{axis}axis").set_major_formatter(lambda v, _: f"{round(100 * v, 2):g}%")
 
 
-def _guess(ax, value: float, text: str = "guessing") -> None:
-    ax.axhline(value, color=MUTED, lw=1.5, ls=(0, (4, 2.7)), zorder=1.5)
-    ax.annotate(text, (1, value), xycoords=("axes fraction", "data"), xytext=(4, 0), textcoords="offset points", fontsize=8.5, color=MUTED, va="center")
-
-
 def _save(fig, folder: Path, name: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     fig.savefig(folder / f"{name}.png")
@@ -95,21 +90,35 @@ def fig_main(s: dict, folder: Path) -> None:
 
 
 def fig_careless(s: dict, folder: Path) -> None:
-    lines = [("FlexOnce", BLUE, "FlexOnce: finds its position itself"), ("without turning back", PALE, "same method without this step"), (NETS["contrast"], ORANGE, "contrastive network, trained with random turns")]
+    """On the left the band is turned in software, on the right are the real wears that sat differently."""
+    lines = [("FlexOnce", BLUE, "FlexOnce finds the position"), ("without turning back", PALE, "without this step"), (NETS["contrast"], ORANGE, "contrastive network, trained with turns")]
     lines = [r for r in lines if "careless" in s["methods"].get(r[0], {})]
-    fig = _figure(8, 3.1, "The band may be put on in any position", "Right answers after one example; the band of the later wear is turned further in software (simulated)", [_key(c, t) for _, c, t in lines])
-    ax = fig.add_subplot()
+    real = {k: v for k, v in s.get("where needed", {}).get("position", {}).items() if v["pairs"]}
+    fig = _figure(9.6 if real else 8, 3.3, "The band may be put on in any position", "Right answers after one example of every sign, in a later wear", [_key(c, n) for _, c, n in lines])
+    left, *right = fig.subplots(1, 1 + bool(real), sharey=True, squeeze=False, width_ratios=[2.1, 1] if real else [1])[0]
     for m, color, _ in lines:
         c = {v["turned"]: v for v in s["methods"][m]["careless"] if not v["mirrored"]}
         c.setdefault(0, s["methods"][m]["other wear, 1"])
         x = sorted(c)
-        ax.fill_between([22.5 * k for k in x], [c[k]["low"] for k in x], [c[k]["high"] for k in x], color=color, alpha=0.13, lw=0)
-        ax.plot([22.5 * k for k in x], [c[k]["mean"] for k in x], color=color, marker="o", ms=6, mec="white", mew=1)
-    _guess(ax, s["study"]["chance"])
-    ax.set_xticks(np.arange(-135, 181, 45), [f"{v:g}°" for v in np.arange(-135, 181, 45)])
-    ax.set_xlabel("how far the band is turned around the wrist (180° = upside down)")
-    ax.set_ylim(0, 1)
-    _percent(ax)
+        left.fill_between([22.5 * k for k in x], [c[k]["low"] for k in x], [c[k]["high"] for k in x], color=color, alpha=0.13, lw=0)
+        left.plot([22.5 * k for k in x], [c[k]["mean"] for k in x], color=color, marker="o", ms=6, mec="white", mew=1)
+    left.set_xticks(np.arange(-135, 181, 45), [f"{v:g}°" for v in np.arange(-135, 181, 45)])
+    left.set(ylim=(0, 1), title="Turned in software (simulated)", xlabel="how far the band is turned around the wrist (180° = upside down)")
+    _percent(left)
+    for ax in right:
+        ax.set_title("Real wears, nothing simulated")
+        for k, (m, color, _) in enumerate(lines):
+            x = np.arange(len(real)) + 0.2 * (k - (len(lines) - 1) / 2)
+            v = [g["methods"][m] for g in real.values()]
+            ax.vlines(x, [q["low"] for q in v], [q["high"] for q in v], color=color, lw=2, alpha=0.55)
+            ax.plot(x, [q["mean"] for q in v], "o", color=color, ms=8, mec="white", mew=1.2)
+        names = {"the same place": "same\nplace", "half an electrode apart": "half an\nelectrode", "one electrode or more apart": "one or\nmore"}
+        ax.set_xticks(range(len(real)), [f"{names[k]}\n({g['pairs']} pairs)" for k, g in real.items()], fontsize=9)
+        ax.set(xlim=(-0.5, len(real) - 0.5), xlabel="how far apart the band sat in two wears")
+        ax.grid(False, axis="x")
+    for ax in (left, *right):
+        ax.axhline(s["study"]["chance"], color=MUTED, lw=1.5, ls=(0, (4, 2.7)), zorder=1.5)
+    left.annotate("guessing", (0, s["study"]["chance"]), xytext=(0, -5), textcoords="offset points", fontsize=8.5, color=MUTED, ha="center", va="top")
     _save(fig, folder, "any_position")
 
 
@@ -142,7 +151,7 @@ def fig_more(s: dict, folder: Path) -> None:
     w = {int(k): v for k, v in s["worn"].items()}
     x = sorted(w)
     line(a, x, [w[k] for k in x])
-    a.set(title="How long the band was worn before", xlabel="seconds", xscale="log", xticks=x, xticklabels=x)
+    a.set(title="Time worn before", xlabel="seconds", xscale="log", xticks=x, xticklabels=x)
     a.minorticks_off()
     a = ax[1, 0]
     c = main["sure"]["curve"]
@@ -161,12 +170,13 @@ def fig_more(s: dict, folder: Path) -> None:
                     ok = np.array(v["false"]) > 0.3
                     a.plot(np.array(v["false"])[ok], np.array(v["found"])[ok], color=color, ls=dash)
                     if k == ("curve 5" if color == BLUE else "curve 1"):  # above the upper blue line, below the lower gray one
-                        i = int(np.argmin(np.abs(np.array(v["false"]) - 40)))
-                        a.annotate(label, (v["false"][i], v["found"][i]), xytext=(-4, 7) if color == BLUE else (4, -7), textcoords="offset points", fontsize=8.5, color=MUTED, ha="right" if color == BLUE else "left", va="bottom" if color == BLUE else "top")
+                        i = int(np.argmin(np.abs(np.array(v["false"]) - (40 if color == BLUE else 95))))
+                        a.annotate(label, (v["false"][i], v["found"][i]), xytext=(-4, 7) if color == BLUE else (0, -43), textcoords="offset points", fontsize=8.5, color=MUTED, ha="right", va="bottom" if color == BLUE else "top")
         a.set(xscale="log", xlim=(0.5, 100), ylim=(0, 1), xticks=[1, 3, 10, 30, 100], xticklabels=[1, 3, 10, 30, 100])
         a.minorticks_off()
         _percent(a)
-    a.set(title="Always listening (line: 5 examples, dashed: 1)", xlabel="false activations per hour of daily activities")
+    a.set(title="Always listening", xlabel="false activations per hour of daily life")
+    a.annotate("lines: 5 examples, dashed: 1", (0, 1), xycoords="axes fraction", xytext=(6, -8), textcoords="offset points", fontsize=8.5, color=MUTED, va="top")
     a = ax[1, 2]
     t = np.array(s["confusion"])
     a.imshow(t, cmap=BLUES, vmin=0, vmax=1)
@@ -174,6 +184,7 @@ def fig_more(s: dict, folder: Path) -> None:
         for j in range(5):
             a.text(j, i, f"{100 * t[i, j]:.0f}", ha="center", va="center", fontsize=9, color="white" if t[i, j] > 0.45 else INK)
     a.set(title="Which signs are mixed up (%)", xticks=range(5), xticklabels=SIGNS, yticks=range(5), yticklabels=SIGNS, xlabel="answer")
+    a.tick_params(labelsize=8.5)
     a.grid(False)
     a.spines[:].set_visible(False)
     _save(fig, folder, "more")
@@ -214,8 +225,24 @@ def tables(s: dict) -> str:
     t += ["", "## What each step is worth", "", "| FlexOnce ... | Accuracy | FlexOnce is better by |", "|---|---|---|"]
     t += [f"| {k} | {_pc(m[k]['other wear, 1'])} | {_diff(v)} |" for k, v in s["steps"].items()]
     if s["networks with our steps"]:
-        t += ["", "## Networks that also use our steps, compared with FlexOnce", "", "| Network | Difference to FlexOnce |", "|---|---|"]
-        t += [f"| {k} | {_diff(v)} |" for k, v in s["networks with our steps"].items()]
+        t += ["", "## What the same steps do for a network", "", "One example, other wear. *As usual*: random turns of the ring during training, vectors compared directly. *With our steps*: the ring is turned back first, and the last layer goes through steps 3 and 4 of the method.", "",
+              "| Network | As usual | With our steps | Our steps add | Then compared with FlexOnce |", "|---|---|---|---|---|"]
+        for k, v in s["networks with our steps"].items():
+            n = k.removesuffix(" + our steps")
+            add = s.get("our steps in networks", {}).get(n)
+            t.append(f"| {n} | {_pc(m[n]['other wear, 1']) if n in m else ''} | {_pc(m[k]['other wear, 1'])} | {_diff(add) if add else ''} | {_diff(v)} |")
+        if any(len(v) > 1 for v in s.get("seeds", {}).values()):
+            t += ["", f"Every network was trained {max(len(v) for v in s['seeds'].values())} times from different random starting points. The averages of these runs differ by at most {100 * max(max(v) - min(v) for v in s['seeds'].values()):.1f} points."]
+    w = s.get("where needed")
+    if w:
+        t += ["", "## Real wears that sat differently (nothing simulated)", "", "How far apart the band sat in the two wears is known only from the fingerprints. If they were wrong, turning the ring back would lower the accuracy.", "",
+              "| The band sat ... | Pairs of wears | People | FlexOnce | without turning back | Turning back adds |" + (" contrastive network |" if NETS["contrast"] in m else ""), "|---|---|---|---|---|---|" + ("---|" if NETS["contrast"] in m else "")]
+        for k, g in w["position"].items():
+            if g["pairs"]:
+                q = g["methods"]
+                t.append(f"| {k} | {g['pairs']} | {g['people']} | {_pc(q['FlexOnce'])} | {_pc(q['without turning back'])} | {_diff(g['gain'])} |" + (f" {_pc(q[NETS['contrast']])} |" if NETS["contrast"] in q else ""))
+        t += ["", "| Electrodes | Pairs of wears | People | FlexOnce | without dead-electrode repair | The repair adds |", "|---|---|---|---|---|---|"]
+        t += [f"| {k} | {g['pairs']} | {g['people']} | {_pc(g['methods']['FlexOnce'])} | {_pc(g['methods']['without dead-electrode repair'])} | {_diff(g['gain'])} |" for k, g in w["contact"].items() if g["pairs"]]
     t += ["", "## Self-registration (no hand signs needed for these checks)", "", "| Check | Result |", "|---|---|",
           f"| Band turned in software by a known amount (full circle): found exactly | {100 * r['put_on_exact']:.1f}% of {r['put_on']} |", f"| Band also worn the wrong way round (mirrored in software): found exactly | {100 * r['mirrored_exact']:.1f}% of {r['mirrored']} |",
           f"| Three real wears: turn A to C equals A to B plus B to C, within half an electrode | {100 * r['loops_half']:.1f}% of {r['loops']} (exactly: {100 * r['loops_exact']:.1f}%) |",
@@ -223,25 +250,29 @@ def tables(s: dict) -> str:
           *(f"| Position after {k} seconds equals the position from the whole wear, within half an electrode | {100 * v:.1f}% |" for k, v in r["seconds"].items() if int(k) in (10, 60)),
           *(f"| Who is wearing it? Right person among {v['among']} ({k} wrists) | {100 * v['right']:.1f}% |" for k, v in r["who"].items())]
     t += ["", "## Other conditions (one example)", "", "| Condition | Accuracy |", "|---|---|"]
+    t += [f"| {k.capitalize()} wrists | {_pc(v)} |" for k, v in s.get("sides", {}).items()]
     t += [f"| Band worn for {k} seconds before | {_pc(v)} |" for k, v in s["worn"].items()]
     t += [f"| Taught on one wrist, used on the other ({k.replace(', 1', ', 1 example').replace(', 5', ', 5 examples')}) | {_pc(v)} |" for k, v in s.get("other wrist", {}).items()]
     t += [f"| Comparison learned from {k} people | {_pc(v)} |" for k, v in s.get("fewer people", {}).items()]
     t += [f"| Answers only the surest {100 * float(k):.0f}% of the moments (set on the design people; it answered {100 * v['answered']['mean']:.0f}%) | {_pc(v['right'])} |" for k, v in main["sure"].items() if k not in ("curve", "1")]
     if "always on" in main:
-        t += ["", "## Always listening during everyday activities", "", f"{main['always on']['people']} people, {main['always on']['hours']:.0f} hours of coffee making, chess, doorknobs, pointing and gesturing. One taught sign at a time. Thresholds were set on the design people.", "",
-              "| Method | Examples | Allowed per hour | Counted per hour | Signs found |", "|---|---|---|---|---|"]
+        t += ["", "## Always listening during everyday activities", "", f"{main['always on']['people']} people, {main['always on']['hours']:.0f} hours of coffee making, chess, doorknobs, pointing and gesturing. One taught sign at a time.", "",
+              "Share of the signs that is found if the threshold gives exactly 5 false activations per hour (read from the curves of the test people, so this only compares the methods):", "", "| Method | 1 example | 5 examples |", "|---|---|---|"]
+        t += [f"| {'**FlexOnce**' if k == 'FlexOnce' else k} | {100 * found_at(m[k]['always on']['curve 1'], 5):.0f}% | {100 * found_at(m[k]['always on']['curve 5'], 5):.0f}% |" for k in order if "always on" in m.get(k, {})]
+        t += ["", "<details><summary>With thresholds that were set on the design people, as a product would have to do it</summary>", "", "| Method | Examples | Allowed per hour | Counted per hour | Signs found |", "|---|---|---|---|---|"]
         for k in [k for k in order if "always on" in m.get(k, {})]:
             for key, v in m[k]["always on"].items():
                 if " at " in key:
                     n, rate = key.split(" at ")
                     t.append(f"| {k} | {n} | {rate} | {v['false_per_hour']['mean']:.1f} | {_pc(v['found'])} |")
+        t += ["", "</details>"]
     if s["benchmark"]:
-        t += ["", "## Four unseen recording types (benchmark of Apple's CPEP paper)", "", "A linear classifier fitted with the 15 official validation people, tested on the 20 official test people; no example from the wearer. This is not what FlexOnce is made for. Our numbers also use unlabeled movement of the same wear.", "",
+        t += ["", "## Four unseen recording types (benchmark of Apple's CPEP paper)", "", "The protocol of the paper: windows of 2 seconds without overlap, a linear classifier fitted with 12 official validation people (3 more for its settings) and tested on the 20 official test people, accuracy averaged over the classes. Guessing gives 25%. There is no example from the wearer, so this is not what FlexOnce is made for. The published numbers are copied from the paper; its model was not run here. FlexOnce and the networks with our steps also use unlabeled movement of the same wear, the others do not.", "",
               "| Numbers given to the classifier | Average accuracy over the four classes |", "|---|---|", f"| published: CPEP, linear probe / without fitting | {100 * s['published']['linear probe']:.1f}% / {100 * s['published']['without fitting']:.1f}% |"]
         t += [f"| {k} | {100 * v['accuracy']:.1f}% ({100 * v['low']:.1f} to {100 * v['high']:.1f}) |" for k, v in s["benchmark"].items()]
     q = s["spread"]
     t += ["", "## Differences between people", "", f"Lowest {100 * q['lowest']:.0f}%, middle half {100 * q['quarter']:.0f} to {100 * q['three_quarters']:.0f}%, highest {100 * q['highest']:.0f}%. {q['over_80']} of {st['test_people']} people reach 80%, {q['below_40']} stay below 40%.", "",
-          "Accuracy per sign: " + ", ".join(f"{k} {100 * v['mean']:.0f}%" for k, v in s["signs"].items()) + ".", "", "## The computer", "", "| | |", "|---|---|", *(f"| {k} | {v} |" for k, v in s["machine"].items()),
+          "Accuracy per sign (average over people): " + ", ".join(f"{k} {100 * v['mean']:.0f}%" for k, v in s["signs"].items()) + ".", "", "## The computer", "", "| | |", "|---|---|", *(f"| {k} | {v} |" for k, v in s["machine"].items()),
           f"| Size of the learned comparison | {s['model']['weights']:,} numbers, {s['model']['kilobytes']:.0f} kB |",
           *(f"| One decision with {k}, one CPU core | {v['ms_median']:.2f} ms; largest difference from the study code {v['largest_difference']:.0e} |" for k, v in s.get("export", {}).get("runs", {}).items()), f"| Networks trained for the test | {s['networks']['trained']} |", ""]
     return "\n".join(t)

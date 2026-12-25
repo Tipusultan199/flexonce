@@ -120,6 +120,61 @@ def _benchmark(raw: Raw) -> dict:
     return out
 
 
+def _pairs(raw: Raw, method: str) -> pd.Series:
+    """One example, other wear: the accuracy of every ordered pair of wears (average over the seeds of a network)."""
+    a = raw.tables[method]["accuracy"]
+    a = a[(a.who == "test") & (a.n == 1) & ~a.same]
+    return a.groupby(["user", "hand", "teach", "test"]).accuracy.mean()
+
+
+def _group(d: pd.DataFrame, without: str, also: list[str] = ()) -> dict:
+    """One group of pairs of wears: every method per person, and what the step is worth there."""
+    if not len(d):
+        return dict(pairs=0, people=0)
+    each = {m: per_person(d, m).set_index("user")[m] for m in ("FlexOnce", without, *also)}
+    return dict(pairs=len(d), wrists=int(d.hand.nunique()), people=int(d.user.nunique()), methods={m: _ci(v) for m, v in each.items()}, gain=compare(each["FlexOnce"], each[without]))
+
+
+def _where_needed(raw: Raw, wears: pd.DataFrame, dead: np.ndarray) -> dict:
+    """Nothing is simulated here: what two steps are worth in the pairs of wears where they had something to do.
+
+    How far apart the band really sat is known only from the fingerprints. If they were wrong, turning the ring back would do harm.
+    """
+    nets = [n for n in NETS.values() if n in raw.tables]
+    d = pd.DataFrame({m: _pairs(raw, m) for m in ("FlexOnce", "without turning back", "without dead-electrode repair", *nets)}).dropna().reset_index()
+    a, b = d.teach.values, d.test.values
+    apart = np.abs((wears.turn.values[b] - wears.turn.values[a] + 8) % 16 - 8)
+    apart[wears.mirrored.values[b] != wears.mirrored.values[a]] = 8  # found the wrong way round (very rare)
+    gone = dead[a] | dead[b]
+    return dict(
+        position={k: _group(d[ok], "without turning back", nets) for k, ok in (("the same place", apart < 0.25), ("half an electrode apart", (apart > 0.25) & (apart < 0.75)), ("one electrode or more apart", apart > 0.75))},
+        contact={k: _group(d[ok], "without dead-electrode repair") for k, ok in (("all electrodes worked in both wears", ~gone), ("an electrode without contact in at least one of them", gone))},
+    )
+
+
+def _sides(raw: Raw) -> dict[str, dict]:
+    """One example, other wear, for the left and for the right wrists."""
+    a = raw.tables["FlexOnce"]["accuracy"]
+    a = a[(a.who == "test") & (a.n == 1) & ~a.same]
+    return {k: _ci(per_person(g).accuracy) for k, g in a.groupby(a.hand.str.rsplit("_", n=1).str[1])}
+
+
+def _seeds(raw: Raw) -> dict[str, list[float]]:
+    """The average accuracy of every network for each of its random starting points."""
+    out = {}
+    for m, t in raw.tables.items():
+        a = t["accuracy"]
+        if "seed" in a:
+            a = a[(a.who == "test") & (a.n == 1) & ~a.same]
+            out[m] = [float(per_person(g).accuracy.mean()) for _, g in a.groupby("seed")]
+    return out
+
+
+def found_at(curve: dict, per_hour: float) -> float:
+    """The share of signs that is found when the threshold gives exactly this many false activations per hour."""
+    return float(np.interp(per_hour, curve["false"][::-1], curve["found"][::-1]))
+
+
 def summarize(out: Path, folder: Path) -> dict:
     raw = Raw(out)
     main = raw.tables["FlexOnce"]
@@ -180,6 +235,8 @@ def summarize(out: Path, folder: Path) -> dict:
     each.sample(frac=1, random_state=0).reset_index(drop=True).rename_axis("person").round(4).to_csv(out / "people.csv")
     s["steps"] = {m: compare(best, raw.people(m)) for m in RECIPES if m not in ("FlexOnce", "signal features") and m in raw.tables}
     s["networks with our steps"] = {m: compare(raw.people(m), best) for m in (f"{v} + our steps" for v in NETS.values()) if m in raw.tables}
+    s["our steps in networks"] = {m: compare(raw.people(f"{m} + our steps"), raw.people(m)) for m in NETS.values() if m in raw.tables and f"{m} + our steps" in raw.tables}
+    s["where needed"], s["sides"], s["seeds"] = _where_needed(raw, wears, dead), _sides(raw), _seeds(raw)
 
     p = per_person(main["worn"], by=("seconds",))
     s["worn"] = {int(k): _ci(g.accuracy) for k, g in p.groupby("seconds")}

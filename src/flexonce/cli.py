@@ -35,7 +35,9 @@ def _stage(name: str) -> None:
 def _settle(out: Path, cfg) -> None:
     """Results made with other settings or other code are never mixed: the older folder is renamed, not overwritten."""
     mine, path = json.loads(json.dumps({**cfg.dump(), "code": code_id()})), out / "config.json"
-    if path.exists() and json.loads(path.read_text(encoding="utf-8")) != mine:
+    if path.exists():
+        if json.loads(path.read_text(encoding="utf-8")) == mine:
+            return
         old = out.with_name(f"{out.name}.before-{time.strftime('%m%d-%H%M%S')}")
         out.rename(old)
         print(f"  the settings or the code changed: earlier results are now in {old}")
@@ -78,7 +80,9 @@ def _build(folder: Path) -> None:
 def _closed(cfg, folder: Path, out: Path) -> None:
     from . import checks, dataset, export, study
 
-    data, workers = dataset.load(folder), max(1, min(cpus(), int(memory_gb() // 2)))
+    data = dataset.load(folder)
+    # starting a process takes seconds, so each one gets at least a dozen wrists
+    workers = max(1, min(cpus(), int(memory_gb() // 2), data.wears.hand.nunique() // 12))
     design = study.design_people(data.recordings)
     if not (out / "raw" / "checks.pkl").exists():
         _stage("3/5 self-registration checks")

@@ -30,6 +30,14 @@ def test_learning_never_uses_new_signs_or_daily_life(data, learned, poisoned):
         assert np.array_equal(a.same, b.same) and np.array_equal(a.all, b.all)
 
 
+def test_several_processes_give_the_same_result(data, learned, folder):
+    jobs = [(h, study.Recipe(), learned[0]) for h in list(dict.fromkeys(data.wears.hand))[:3]]
+    one, several = (study.parallel(study.learn_hand, jobs, folder, n) for n in (1, 2))
+    assert len(one) == len(several) == 3 and all(s.n_same > 0 for s in one)
+    for a, b in zip(one, several):
+        assert np.allclose(a.same, b.same, rtol=1e-5) and np.allclose(a.all, b.all, rtol=1e-5)
+
+
 def test_learning_uses_only_sessions_with_exercises_that_are_not_tested(data):
     signs = {data.recordings.stage[i] for i in data.recordings.index[data.recordings.group == "signs"]}
     practice = set(data.recordings.stage[data.recordings.group == "practice"])
