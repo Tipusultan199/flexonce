@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .machine import cpus, memory_gb
 
-STAGES = ("fetch", "build", "closed", "nets", "report")
+STAGES = ("fetch", "build", "closed", "nets", "followup", "report")
 DATA_CODE = ("archive", "dataset", "metric", "signals", "signs", "wear")
 STUDY_CODE = (*DATA_CODE, "checks", "evaluate", "experiment", "nets", "study")
 
@@ -32,9 +32,19 @@ def _stage(name: str) -> None:
     print(f"\n== {name}  ({time.strftime('%H:%M:%S')})", flush=True)
 
 
+def _mine(cfg) -> dict:
+    """The settings and the code that results belong to, as they are written next to them."""
+    return json.loads(json.dumps({**cfg.dump(), "code": code_id()}))
+
+
+def _closed_workers(data) -> int:
+    """Starting a process takes seconds, so each one gets at least a dozen wrists."""
+    return max(1, min(cpus(), int(memory_gb() // 2), data.wears.hand.nunique() // 12))
+
+
 def _settle(out: Path, cfg) -> None:
     """Results made with other settings or other code are never mixed: the older folder is renamed, not overwritten."""
-    mine, path = json.loads(json.dumps({**cfg.dump(), "code": code_id()})), out / "config.json"
+    mine, path = _mine(cfg), out / "config.json"
     if path.exists():
         if json.loads(path.read_text(encoding="utf-8")) == mine:
             return
@@ -81,8 +91,7 @@ def _closed(cfg, folder: Path, out: Path) -> None:
     from . import checks, dataset, export, study
 
     data = dataset.load(folder)
-    # starting a process takes seconds, so each one gets at least a dozen wrists
-    workers = max(1, min(cpus(), int(memory_gb() // 2), data.wears.hand.nunique() // 12))
+    workers = _closed_workers(data)
     design = study.design_people(data.recordings)
     if not (out / "raw" / "checks.pkl").exists():
         _stage("3/5 self-registration checks")
@@ -113,6 +122,25 @@ def _nets(a, cfg, folder: Path, out: Path) -> None:
     experiment.run_all(dataset.load(folder), cfg, out, device, workers, max(1, cpus() // workers), tick)
 
 
+def _followup(a, cfg, folder: Path, out: Path) -> None:
+    """Three questions that were added after the study. They need its results and never change them."""
+    import torch
+
+    from . import dataset, followup
+
+    there = out / "config.json"
+    if not there.exists() or json.loads(there.read_text(encoding="utf-8")) != _mine(cfg):
+        raise SystemExit(f"{out} has no results of the study with these settings and this code. Run the study first.")
+    device = a.device or ("cuda" if torch.cuda.is_available() else "cpu")
+    workers, data = a.workers or _net_workers(device), dataset.load(folder)
+    _stage("4/5 afterwards: does time alone give the signs away?")
+    followup.time_alone(data, out, _closed_workers(data))
+    _stage("4/5 afterwards: fewer electrodes")
+    followup.fewer_electrodes(data, cfg, out, _closed_workers(data))
+    _stage("4/5 afterwards: a network that learns every turn of the band")
+    followup.all_turns(data, cfg, out, device, workers, max(1, cpus() // workers))
+
+
 def _net_workers(device: str) -> int:
     """Several training processes share one GPU; each also needs about three CPU cores to read its signals."""
     import torch
@@ -140,6 +168,8 @@ def run(a) -> None:
             finish(folder, out, a.zip)  # a first look while the networks are still training
     if "nets" in todo:
         _nets(a, cfg, folder, out)
+    if "followup" in todo:
+        _followup(a, cfg, folder, out)
     if "report" in todo:
         finish(folder, out, a.zip)
 
@@ -153,12 +183,13 @@ def finish(folder: Path, out: Path, name: str | None = None) -> None:
 
 
 def pack(out: Path, name: str | None = None) -> Path:
-    """One ZIP to take home: tables, figures, the model, and one excerpt for the demo page. No other recordings, no results of single windows."""
+    """One ZIP to take home: tables, figures, the model, the logs, and one excerpt for the demo page. No other recordings, no results of single windows."""
     where = Path(name or f"results_{out.name}.zip")
-    files = [p for p in sorted(out.rglob("*")) if p.is_file() and "raw" not in p.relative_to(out).parts]
+    files = {f"{out.name}/{p.relative_to(out).as_posix()}": p for p in sorted(out.rglob("*")) if p.is_file() and "raw" not in p.relative_to(out).parts}
+    files |= {f"{out.name}/logs/{p.name}": p for p in sorted(Path("logs").glob(f"{out.name}-*.out"))}
     with zipfile.ZipFile(where, "w", zipfile.ZIP_DEFLATED) as z:
-        for p in files:
-            z.write(p, f"{out.name}/{p.relative_to(out).as_posix()}")
+        for place, p in files.items():
+            z.write(p, place)
     print(f"  {where.resolve()} ({where.stat().st_size / 1e6:.1f} MB, {len(files)} files)", flush=True)
     return where
 

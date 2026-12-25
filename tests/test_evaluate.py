@@ -98,6 +98,16 @@ def test_statistics():
     assert np.isclose(statistics.found_at(falling, 5), 0.3)
 
 
+def test_people_who_came_back_on_another_day_are_listed_one_by_one():
+    def pair(user, hours, accuracy, side="left"):
+        return dict(user=user, hand=f"{user}_{side}", hours=hours, accuracy=accuracy)
+
+    d = pd.DataFrame([pair("a", 0.5, 0.9), pair("b", 0.5, 0.8), pair("b", 820, 0.5), pair("b", 830, 0.7), pair("b", 825, 0.2, "right"), pair("c", 23, 0.6)])
+    c, b = statistics.other_day(d)
+    assert c == dict(hours=23.0, pairs=1, accuracy=0.6, same_day_pairs=0, same_day=None)
+    assert b["pairs"] == 3 and np.isclose(b["accuracy"], (0.6 + 0.2) / 2) and b["same_day"] == 0.8 and b["hours"] == 825
+
+
 def test_the_linear_classifier_of_the_benchmark():
     def people(names, shift):
         label = np.tile(np.arange(4), 40 * len(names))

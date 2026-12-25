@@ -71,9 +71,17 @@ Shown with intervals and without claims of significance:
 
 The study ran on 2026-12-25 as planned. The five main questions, the main outcome, the people and the statistics were not changed.
 
-Added on the same day, **after the results had been seen**. All of it is descriptive and calculated from the same raw results:
+Added on the same day, **after the results had been seen**. All of it is descriptive. Calculated from the same raw results:
 
 - the accuracy split by how far apart the band really sat in the two wears, and by electrodes without contact. The plan had only simulated turns and the average over all wears, in which the band mostly sat in the same place;
 - what our steps add to each network, and the results of the two random starting points apart;
 - the methods at the same rate of false activations;
-- left and right wrists apart.
+- left and right wrists apart;
+- the only two people who put the band on again on another day, as single cases;
+- whether signs from the same recording are mixed up more often than signs from different recordings.
+
+Calculated anew, with the same people, folds and random examples:
+
+- a network that saw random turns all the way round during training, because those of the study saw only small ones. It is the network that was best as usual on the design people, trained twice as long;
+- the whole method with only 8 or 4 of the 16 electrodes;
+- a check whether the time within a recording gives the signs away, because they were always shown in the same order.

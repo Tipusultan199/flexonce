@@ -11,10 +11,11 @@ import pandas as pd
 
 from . import benchmark, checks, dataset
 from .evaluate import GRID, SURE, compare, holm, interval, per_person, threshold
-from .signs import SIGNS
+from .signs import ORDER, SIGNS
 from .study import RECIPES, opened_before, slug
 
 NETS = {"classes": "exercise network", "pose": "pose network", "contrast": "contrastive network", "match": "matching network"}
+ALL_TURNS = ", all turns"  # the network of ``followup.py`` that saw random turns all the way round
 PER_HOUR = (2, 10)  # false activations per hour that the always-on thresholds allow
 SHARES = (1.0, 0.75, 0.5, 0.25)
 
@@ -32,14 +33,20 @@ class Raw:
             path = out / "raw" / f"closed_{slug(name)}.pkl"
             if path.exists():
                 self.tables[name] = pickle.loads(path.read_bytes())
-        self.nets: list[dict] = []
         parts: dict[str, dict[str, list]] = {}
-        for path in sorted((out / "raw" / "nets").glob("*.pkl")):
+
+        def add(path: Path, tag: str = "") -> dict:
             r = pickle.loads(path.read_bytes())
-            self.nets.append({k: r[k] for k in ("plan", "way", "fold", "loss", "seconds", "weights")})
             for who in ("test", "design"):
                 for kind, d in r[who].items():
-                    parts.setdefault(name_net(r["plan"]["goal"], r["way"]), {}).setdefault(kind, []).append(d.assign(fold=r["fold"], who=who, seed=r["plan"]["seed"]))
+                    parts.setdefault(name_net(r["plan"]["goal"], r["way"]) + tag, {}).setdefault(kind, []).append(d.assign(fold=r["fold"], who=who, seed=r["plan"]["seed"]))
+            return {k: r[k] for k in ("plan", "way", "fold", "loss", "seconds", "weights")}
+
+        self.nets = [add(path) for path in sorted((out / "raw" / "nets").glob("*.pkl"))]
+        later, kinds = sorted((out / "raw" / "followup").glob("*-*.pkl")), {(n["plan"]["goal"], n["way"]) for n in self.nets}
+        if kinds and len(later) == len(self.nets) / len(kinds):  # only when all of them are there
+            for path in later:
+                add(path, ALL_TURNS)
         for name, kinds in parts.items():
             self.tables[name] = {k: pd.concat(v, ignore_index=True) for k, v in kinds.items()}
         done = {n["fold"] for n in self.nets}
@@ -140,7 +147,7 @@ def _where_needed(raw: Raw, wears: pd.DataFrame, dead: np.ndarray) -> dict:
 
     How far apart the band really sat is known only from the fingerprints. If they were wrong, turning the ring back would do harm.
     """
-    nets = [n for n in NETS.values() if n in raw.tables]
+    nets = [n + tag for n in NETS.values() for tag in ("", ALL_TURNS) if n + tag in raw.tables]
     d = pd.DataFrame({m: _pairs(raw, m) for m in ("FlexOnce", "without turning back", "without dead-electrode repair", *nets)}).dropna().reset_index()
     a, b = d.teach.values, d.test.values
     apart = np.abs((wears.turn.values[b] - wears.turn.values[a] + 8) % 16 - 8)
@@ -151,6 +158,52 @@ def _where_needed(raw: Raw, wears: pd.DataFrame, dead: np.ndarray) -> dict:
         position={k: _group(d[ok], "without turning back", nets) for k, ok in (("the same place", apart < 0.25), ("half an electrode apart", (apart > 0.25) & (apart < 0.75)), ("one electrode or more apart", apart > 0.75))},
         contact={k: _group(d[ok], "without dead-electrode repair") for k, ok in (("all electrodes worked in both wears", ~gone), ("an electrode without contact in at least one of them", gone))},
     )
+
+
+def other_day(d: pd.DataFrame) -> list[dict]:
+    """People whose wears were on different days, one by one, because there are too few for an average.
+
+    ``d``: accuracy of every ordered pair of wears with the columns user, hand, accuracy, hours (between the two wears).
+    """
+    out = []
+    for _, g in d.groupby("user"):
+        far, near = g[g.hours > 12], g[g.hours <= 12]
+        if len(far):
+            out.append(dict(hours=float(far.hours.median()), pairs=len(far), accuracy=float(per_person(far).accuracy.iloc[0]), same_day_pairs=len(near), same_day=float(per_person(near).accuracy.iloc[0]) if len(near) else None))
+    return sorted(out, key=lambda v: v["hours"])
+
+
+def _turned(raw: Raw) -> dict:
+    """The band turned in software by one electrode or more, all the way round: every method on average, and FlexOnce against each other one."""
+    each = {}
+    for m, t in raw.tables.items():
+        c = t.get("careless", ())
+        if len(c):
+            c = c[(c.who == "test") & (c.turned != 0)]
+            c = c[~c.mirrored.astype(bool)] if "mirrored" in c else c
+            if c.turned.nunique() == 15:  # the networks of the study were only turned by up to four electrodes
+                each[m] = per_person(c).set_index("user").accuracy
+    return dict(methods={m: _ci(v) for m, v in each.items()}, FlexOnce_better={m: compare(each["FlexOnce"], v) for m, v in each.items() if m != "FlexOnce"})
+
+
+def _fewer_electrodes(raw: Raw) -> dict[int, dict]:
+    """The average over the layouts with the same number of electrodes, and what it costs."""
+    path, best, out = raw.out / "raw" / "followup" / "electrodes.pkl", raw.people("FlexOnce"), {}
+    if path.exists():
+        for n, d in pd.concat(pickle.loads(path.read_bytes())).groupby("electrodes"):
+            v = per_person(d).set_index("user").accuracy
+            out[int(n)] = dict(**_ci(v), layouts=[float(per_person(g).accuracy.mean()) for _, g in d.groupby("start")], less=compare(v, best))
+    return out
+
+
+def _shortcuts(raw: Raw, confusion: np.ndarray) -> dict:
+    """Two things other than the hand that could give a sign away: the time within its recording, and the recording itself."""
+    path = raw.out / "raw" / "followup" / "time.pkl"
+    d = pickle.loads(path.read_bytes()) if path.exists() else ()
+    recording = np.array([next(k for k, names in ORDER.items() if g in names) for g in SIGNS])
+    same = recording[:, None] == recording
+    return dict(time={str(n): dict(pairs=len(g), **_ci(per_person(g).accuracy)) for n, g in d.groupby("n")} if len(d) else {},
+                same_recording=float(confusion[same & ~np.eye(len(SIGNS), dtype=bool)].mean()), other_recording=float(confusion[~same].mean()))
 
 
 def _sides(raw: Raw) -> dict[str, dict]:
@@ -217,6 +270,7 @@ def summarize(out: Path, folder: Path) -> dict:
     c = pd.DataFrame(main["confusion"])
     tables = np.stack(c.table[c.who == "test"].values).sum(0)
     s["confusion"] = (tables / np.maximum(tables.sum(1, keepdims=True), 1e-9)).round(4).tolist()
+    s["shortcuts"] = _shortcuts(raw, np.array(s["confusion"]))
     best = raw.people("FlexOnce")
     s["spread"] = dict(lowest=float(best.min()), quarter=float(best.quantile(0.25)), median=float(best.median()), three_quarters=float(best.quantile(0.75)), highest=float(best.max()), over_80=int((best >= 0.8).sum()), below_40=int((best < 0.4).sum()))
 
@@ -242,6 +296,9 @@ def summarize(out: Path, folder: Path) -> dict:
     s["networks with our steps"] = {m: compare(raw.people(m), best) for m in (f"{v} + our steps" for v in NETS.values()) if m in raw.tables}
     s["our steps in networks"] = {m: compare(raw.people(f"{m} + our steps"), raw.people(m)) for m in NETS.values() if m in raw.tables and f"{m} + our steps" in raw.tables}
     s["where needed"], s["sides"], s["seeds"] = _where_needed(raw, wears, dead), _sides(raw), _seeds(raw)
+    s["turned"], s["fewer electrodes"] = _turned(raw), _fewer_electrodes(raw)
+    pairs = _pairs(raw, "FlexOnce").reset_index()
+    s["other day"] = other_day(pairs.assign(hours=np.abs(wears.start.values[pairs.test] - wears.start.values[pairs.teach]) / 3600))
 
     p = per_person(main["worn"], by=("seconds",))
     s["worn"] = {int(k): _ci(g.accuracy) for k, g in p.groupby("seconds")}

@@ -92,9 +92,10 @@ def test_each_comparison_was_learned_without_its_test_people(finished, data, fol
 
 def test_starting_again_repeats_nothing(finished, folder, capsys):
     raw = {p: p.stat().st_mtime_ns for p in (finished / "raw").rglob("*") if p.is_file()}
-    call(folder, finished, "--stages", "closed", "nets")
+    call(folder, finished, "--stages", "closed", "nets", "followup")
     assert raw == {p: p.stat().st_mtime_ns for p in (finished / "raw").rglob("*") if p.is_file()}
-    assert "0 networks to train" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "choosing the settings: 0 networks" in said and "final networks: 0 to train" in said and "  0 networks to train" in said
 
 
 def test_results_of_other_settings_are_kept_and_never_mixed(tmp_path):

@@ -42,15 +42,16 @@ tail -f logs/main-*.out
 |---|---|---|
 | 1/5 | fetches only the needed parts of the 463 GB archive (293 GB) and keeps 33 GB of them | depends on the connection: 50 minutes at 100 MB/s |
 | 2/5 | signal numbers, fingerprints and windows | about 20 minutes |
-| 3/5 | the closed-form method, all its checks, the model file | about 30 minutes |
-| 4/5 | 128 comparison networks | a few hours |
+| 3/5 | the closed-form method, all its checks, the model file | about 10 minutes |
+| 4/5 | 128 comparison networks, three at a time | about 4 hours on an L40S |
+| 4/5, afterwards | the three later questions: does time alone give the signs away, fewer electrodes, and 10 networks that learn every turn of the band | about an hour |
 | 5/5 | statistics, figures, tables | a minute |
 
 After stage 3 there is already a first `results_main.zip`. It is replaced at the end.
 
 ## 4. Results
 
-The run ends by writing `results_main.zip` in the project folder: tables, figures, `RESULTS.md`, and the model. It holds no recordings, except an excerpt of one participant for the demo page.
+The run ends by writing `results_main.zip` in the project folder: tables, figures, `RESULTS.md`, the model, and the logs. It holds no recordings, except an excerpt of one participant for the demo page.
 
 ## If something goes wrong
 

@@ -15,7 +15,7 @@ from matplotlib.lines import Line2D
 
 from .evaluate import GRID
 from .signs import SIGNS
-from .statistics import NETS, found_at, summarize
+from .statistics import ALL_TURNS, NETS, found_at, summarize
 
 INK, MUTED, GRID_LINE, AXIS, PALE = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#9a9a9a"
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
@@ -91,10 +91,11 @@ def fig_main(s: dict, folder: Path) -> None:
 
 def fig_careless(s: dict, folder: Path) -> None:
     """On the left the band is turned in software, on the right are the real wears that sat differently."""
-    lines = [("FlexOnce", BLUE, "FlexOnce finds the position"), ("without turning back", PALE, "without this step"), (NETS["contrast"], ORANGE, "contrastive network, trained with turns")]
+    lines = [("FlexOnce", BLUE, "FlexOnce finds the position"), ("without turning back", PALE, "without this step"), (NETS["contrast"], ORANGE, "network, trained with small turns")]
+    lines += [(m, AQUA, "network, trained with all turns") for m in s["methods"] if m.endswith(ALL_TURNS)]
     lines = [r for r in lines if "careless" in s["methods"].get(r[0], {})]
     real = {k: v for k, v in s.get("where needed", {}).get("position", {}).items() if v["pairs"]}
-    fig = _figure(9.6 if real else 8, 3.3, "The band may be put on in any position", "Right answers after one example of every sign, in a later wear", [_key(c, n) for _, c, n in lines])
+    fig = _figure(9.6 if real else 8, 3.3, "The band may be put on in any position", "Right answers after one example of every sign, in a later wear. Network: the contrastive one", [_key(c, n) for _, c, n in lines])
     left, *right = fig.subplots(1, 1 + bool(real), sharey=True, squeeze=False, width_ratios=[2.1, 1] if real else [1])[0]
     for m, color, _ in lines:
         c = {v["turned"]: v for v in s["methods"][m]["careless"] if not v["mirrored"]}
@@ -108,7 +109,7 @@ def fig_careless(s: dict, folder: Path) -> None:
     for ax in right:
         ax.set_title("Real wears, nothing simulated")
         for k, (m, color, _) in enumerate(lines):
-            x = np.arange(len(real)) + 0.2 * (k - (len(lines) - 1) / 2)
+            x = np.arange(len(real)) + min(0.2, 0.5 / max(len(lines) - 1, 1)) * (k - (len(lines) - 1) / 2)
             v = [g["methods"][m] for g in real.values()]
             ax.vlines(x, [q["low"] for q in v], [q["high"] for q in v], color=color, lw=2, alpha=0.55)
             ax.plot(x, [q["mean"] for q in v], "o", color=color, ms=8, mec="white", mew=1.2)
@@ -233,17 +234,45 @@ def tables(s: dict) -> str:
             t.append(f"| {n} | {_pc(m[n]['other wear, 1']) if n in m else ''} | {_pc(m[k]['other wear, 1'])} | {_diff(add) if add else ''} | {_diff(v)} |")
         if any(len(v) > 1 for v in s.get("seeds", {}).values()):
             t += ["", f"Every network was trained {max(len(v) for v in s['seeds'].values())} times from different random starting points. The averages of these runs differ by at most {100 * max(max(v) - min(v) for v in s['seeds'].values()):.1f} points."]
+    turned = {k: {c["turned"]: c["mean"] for c in v["careless"] if not c["mirrored"]} for k, v in m.items() if "careless" in v}
+    if turned:
+        t += ["", "## Turned all the way round (simulated)", "", "The band of the later wear is turned in software. One example, right answers; both directions are averaged. The networks of the study saw random turns of up to 1.4 electrodes (32°) during training, about as in emg2pose (one electrode).", "",
+              "| Method | not turned | 22.5° | 45° | 67.5° | 90° | 135° | 180° | average of all turns |", "|---|---|---|---|---|---|---|---|---|"]
+        for k, v in turned.items():
+            cells = ["" if not set(q) & set(v) else f"{100 * np.mean([v[a] for a in q if a in v]):.1f}%" for q in ((1, -1), (2, -2), (3, -3), (4, -4), (6, -6), (8,))]
+            whole = s.get("turned", {}).get("methods", {}).get(k)
+            t.append(f"| {'**FlexOnce**' if k == 'FlexOnce' else k} | {100 * m[k]['other wear, 1']['mean']:.1f}% | {' | '.join(cells)} | {_pc(whole) if whole else ''} |")
+        for k, v in s.get("turned", {}).get("FlexOnce_better", {}).items():
+            if k.endswith(ALL_TURNS):
+                t += ["", f"*{k.removesuffix(ALL_TURNS).capitalize()}, all turns*: the network that was best as usual on the design people, trained again with random turns all the way round, and twice as long. It was added after the results of the study were known. FlexOnce minus this network, over all turns: {_diff(v)}. FlexOnce is better for {v['better']} of {v['people']} people."]
     w = s.get("where needed")
     if w:
+        also = [k for k in m if k == NETS["contrast"] or k.endswith(ALL_TURNS)]
         t += ["", "## Real wears that sat differently (nothing simulated)", "", "How far apart the band sat in the two wears is known only from the fingerprints. If they were wrong, turning the ring back would lower the accuracy.", "",
-              "| The band sat ... | Pairs of wears | People | FlexOnce | without turning back | Turning back adds |" + (" contrastive network |" if NETS["contrast"] in m else ""), "|---|---|---|---|---|---|" + ("---|" if NETS["contrast"] in m else "")]
+              "| " + " | ".join(["The band sat ...", "Pairs of wears", "People", "FlexOnce", "without turning back", "Turning back adds", *also]) + " |", "|" + "---|" * (6 + len(also))]
         for k, g in w["position"].items():
             if g["pairs"]:
                 q = g["methods"]
-                t.append(f"| {k} | {g['pairs']} | {g['people']} | {_pc(q['FlexOnce'])} | {_pc(q['without turning back'])} | {_diff(g['gain'])} |" + (f" {_pc(q[NETS['contrast']])} |" if NETS["contrast"] in q else ""))
+                t.append("| " + " | ".join([k, str(g["pairs"]), str(g["people"]), _pc(q["FlexOnce"]), _pc(q["without turning back"]), _diff(g["gain"]), *(_pc(q[a]) for a in also)]) + " |")
         t += ["", "All distances that were found, in electrodes (22.5° each), and the pairs of wears: " + ", ".join(f"{v['electrodes']:g}: {v['pairs']}" for v in w["sizes"]) + "."]
         t += ["", "| Electrodes | Pairs of wears | People | FlexOnce | without dead-electrode repair | The repair adds |", "|---|---|---|---|---|---|"]
         t += [f"| {k} | {g['pairs']} | {g['people']} | {_pc(g['methods']['FlexOnce'])} | {_pc(g['methods']['without dead-electrode repair'])} | {_diff(g['gain'])} |" for k, g in w["contact"].items() if g["pairs"]]
+    if s.get("other day"):
+        t += ["", "## Another day", "", f"Only {len(s['other day'])} of the {st['test_people']} people put the band on again on another day, so these are single cases and not a result.", "", "| Time between the wears | Pairs of wears | FlexOnce | The same person within one day |", "|---|---|---|---|"]
+        for v in s["other day"]:
+            after = f"{v['hours'] / 24:.0f} days" if v["hours"] > 72 else f"{v['hours']:.0f} hours"
+            near = "no such pair" if v["same_day"] is None else f"{100 * v['same_day']:.0f}% ({v['same_day_pairs']} pairs)"
+            t.append(f"| {after} | {v['pairs']} | {100 * v['accuracy']:.0f}% | {near} |")
+    c = s.get("shortcuts")
+    if c:
+        t += ["", "## Shortcut check", "", "The signs were always shown in the same order, about 20 seconds each, in two recordings. Two things other than the hand could give them away.", ""]
+        if c["time"]:
+            t += [f"- *The time within a recording.* A recording of free movement, which has no order, was cut into four blocks of 20 seconds, and these were treated like four signs: taught in one wear, searched for in another. Right answers: {_pc(c['time']['1'])} with one example, {_pc(c['time']['5'])} with five. Guessing gives 25% ({c['time']['1']['people']} people, {c['time']['1']['pairs']} ordered pairs of wears). Added after the results of the study were known."]
+        t += [f"- *The recording itself.* Then signs from the same recording would be mixed up more often. A sign was taken for a certain other sign of the same recording in {100 * c['same_recording']:.1f}% of the moments, and for a certain sign of the other recording in {100 * c['other_recording']:.1f}%."]
+    if s.get("fewer electrodes"):
+        t += ["", "## Fewer electrodes", "", "The whole method again with only some of the 16 electrodes, evenly spread around the wrist: position, dead electrodes, what is usual, and the learned comparison. One example, other wear, average over all layouts. Neighbours are compared only up to a distance of three places of the original ring, so 8 electrodes compare with the next one and 4 electrodes with none. Added after the results of the study were known.", "",
+              "| Electrodes | Accuracy | Compared with all 16 |", "|---|---|---|", f"| 16 | {_pc(main['other wear, 1'])} | |"]
+        t += [f"| {n} | {_pc(v)} | {_diff(v['less'])} |" for n, v in sorted(s["fewer electrodes"].items(), key=lambda q: -int(q[0]))]
     t += ["", "## Self-registration (no hand signs needed for these checks)", "", "| Check | Result |", "|---|---|",
           f"| Band turned in software by a known amount (full circle): found exactly | {100 * r['put_on_exact']:.1f}% of {r['put_on']} |", f"| Band also worn the wrong way round (mirrored in software): found exactly | {100 * r['mirrored_exact']:.1f}% of {r['mirrored']} |",
           f"| Three real wears: turn A to C equals A to B plus B to C, within half an electrode | {100 * r['loops_half']:.1f}% of {r['loops']} (exactly: {100 * r['loops_exact']:.1f}%) |",

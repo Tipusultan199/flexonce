@@ -37,7 +37,7 @@ When the band is put on again, the new fingerprint is slid over the first one: a
 
 - No gesture is needed, and no model has to be trained for this step.
 - Both arms can share one position: the dataset's bands have the same electrode order relative to the anatomy on the left and on the right.
-- Electrodes without contact (in about a quarter of all wears) are recognized by their weak signal and filled from their neighbours.
+- Electrodes without contact (in about a fifth of all wears) are recognized by their weak signal and filled from their neighbours.
 - Filling, mirroring and turning together are one small matrix per wear.
 
 ### 3. Removing what is usual (`study.py`)
@@ -63,7 +63,7 @@ A window becomes a vector of 120 numbers with length 1. Teaching a sign means ke
 
 ## The networks for comparison (`nets.py`)
 
-Four networks share one convolutional body with 0.2 to 0.8 million weights. They learn from the same people:
+Four networks share one convolutional body. They have 0.5 to 2 million weights, depending on the setting; the chosen ones have 0.5 to 1.8 million. (The comment at the top of `nets.py` gives an older estimate. The code of the study stays exactly as it ran.) They learn from the same people:
 
 | Network | Learns to | Idea from |
 |---|---|---|
@@ -74,7 +74,16 @@ Four networks share one convolutional body with 0.2 to 0.8 million weights. They
 
 They are **not** re-implementations of the published systems, which use other bodies, other training data and other tests. They show what the same data gives with the usual ways of learning.
 
-Each network is tested in two ways. *As usual*: random turns of the ring during training, and its own vectors are compared directly. *With our steps*: the ring is turned back first, and its last layer goes through steps 3 and 4.
+Each network is tested in two ways. *As usual*: random turns of the ring by up to 1.4 electrodes (32°) during training, and its own vectors are compared directly. In emg2pose these turns were one electrode. *With our steps*: the ring is turned back first, and its last layer goes through steps 3 and 4.
+
+## Three questions that came later (`followup.py`)
+
+They were added after the results were known. They use the same people, folds and random examples.
+
+- **Does the order give the signs away?** The signs were always shown in the same order, about 20 seconds each. If the vectors held a trace of the time within a recording, part of the accuracy would be worth nothing. A recording of free movement, which has no order, is therefore cut into four blocks of 20 seconds, and these are treated like four signs.
+
+- **What if a network simply learns every turn?** The networks above saw only small turns, so it is no surprise that they fail when the band is turned further. The network that was best as usual on the design people was therefore trained again with random turns all the way round, and twice as long.
+- **What if there are fewer electrodes?** The whole method runs again with 8 or 4 electrodes, evenly spread. The places without an electrode are filled from the remaining ones. Nothing from the removed electrodes is used, and a test replaces them by noise to make sure. Only the decision which electrodes have no contact was made with all 16. Neighbours are compared up to a distance of three places in the original ring, so 8 electrodes compare only with the next one and 4 electrodes with none. A band that was built with fewer electrodes could do better.
 
 ## Checks of the position that need no signs (`checks.py`)
 
@@ -107,9 +116,9 @@ The whole calculation, from raw signals to the 120 numbers, is one small model f
 
 ## Limits
 
-- **Same day.** Between two wears there are usually only a few minutes. Nothing is known about days or weeks.
+- **Same day.** The two wears usually started about half an hour apart, with a few minutes between them. Only two people came back on another day, and two people are no result. Nothing reliable is known about days or weeks.
 - **Small real turns.** In the recordings the band sat in nearly the same way each time. Large turns are simulated in software by moving the electrodes around the ring. A real turn also changes the contact and the pressure. And the real ring is not quite closed: it has a gap between the first and the last electrode, which depends on the size of the wrist and would turn along.
-- **The same order.** The signs were always recorded in the same order, each for about 20 seconds.
+- **The same order.** The signs were always recorded in the same order, each for about 20 seconds. The [shortcut check](results/RESULTS.md#shortcut-check) looks for a trace of it.
 - **Prompted signs.** People stood or sat among cameras and followed a video. Real use is messier.
 - **Research band.** The band is Meta's research device with 16 electrode pairs. No Apple product has one.
 - **Not for everyone yet.** All people have healthy hands. Whether it works after a nerve injury or a stroke is an open question.
