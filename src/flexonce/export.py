@@ -59,6 +59,8 @@ def onnx_runner(path: Path):
 
 
 def write_coreml(model: Recognizer, path: Path) -> None:
+    """32-bit numbers, so it runs on the CPU: in half of all time steps the signal power is larger than any 16-bit number (65,504), and the
+    Neural Engine has only those."""
     import coremltools as ct
 
     traced = torch.jit.trace(model.eval(), tuple(torch.ones(s) for s in SHAPES))
@@ -72,7 +74,7 @@ def write_coreml(model: Recognizer, path: Path) -> None:
 def coreml_runner(path: Path):
     import coremltools as ct
 
-    m = ct.models.MLModel(str(path), compute_units=ct.ComputeUnit.CPU_AND_NE)
+    m = ct.models.MLModel(str(path), compute_units=ct.ComputeUnit.CPU_ONLY)
     return lambda x: m.predict(x)["vector"][0]
 
 

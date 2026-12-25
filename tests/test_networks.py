@@ -1,3 +1,5 @@
+import platform
+
 import numpy as np
 import pytest
 import torch
@@ -103,3 +105,13 @@ def test_the_onnx_file_gives_the_same_vectors(learned, tmp_path):
     export.write_onnx(Recognizer(learned[1].weights).eval(), tmp_path / "m.onnx")
     r = export.compare(export.onnx_runner(tmp_path / "m.onnx"), export.made_up(Band(learned[1], learned[0])), repeat=5)
     assert r["largest_difference"] < 2e-3
+
+
+def test_the_core_ml_file_gives_the_same_vectors(learned, tmp_path):
+    pytest.importorskip("coremltools")
+    from flexonce import export
+
+    export.write_coreml(Recognizer(learned[1].weights).eval(), tmp_path / "m.mlpackage")
+    if platform.system() == "Darwin":  # only a Mac can run it
+        r = export.compare(export.coreml_runner(tmp_path / "m.mlpackage"), export.made_up(Band(learned[1], learned[0])), repeat=5)
+        assert r["largest_difference"] < 2e-3
