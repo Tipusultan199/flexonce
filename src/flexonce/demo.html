@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlexOnce: teach a wristband a new hand sign with one example</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --plane: #f6f6f7; --surface: #ffffff; --ink: #191919; --muted: #666666; --grid: #e9e9ea; --axis: #c2c2c2; --edge: rgba(11,11,11,.10);
+  --ours: #257de0; --wrong: #f47230; --other: #00b894; --first: #9b9b9b; --lane: #dfe3e8;
+  --hand: #eef0f3; --hand-edge: #7f8792; --muscle: rgba(25,25,25,.16); --wrist: #f0f1f3; --band: #30343b; --on-band: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --plane: #0b0b0b; --surface: #191919; --ink: #efefef; --muted: #9c9c9c; --grid: #2b2b2b; --axis: #474747; --edge: rgba(255,255,255,.10);
+    --ours: #338ced; --wrong: #e76624; --other: #00a888; --first: #858585; --lane: #333841;
+    --hand: #3a3f47; --hand-edge: #a3acb8; --muscle: rgba(239,239,239,.22); --wrist: #24272b; --band: #d7dbe0; --on-band: #191919;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --plane: #0b0b0b; --surface: #191919; --ink: #efefef; --muted: #9c9c9c; --grid: #2b2b2b; --axis: #474747; --edge: rgba(255,255,255,.10);
+  --ours: #338ced; --wrong: #e76624; --other: #00a888; --first: #858585; --lane: #333841;
+  --hand: #3a3f47; --hand-edge: #a3acb8; --muscle: rgba(239,239,239,.22); --wrist: #24272b; --band: #d7dbe0; --on-band: #191919;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 30px 16px 48px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; font-weight: 680; letter-spacing: -.01em; }
+h2 { font-size: 17px; margin: 0; font-weight: 620; display: flex; align-items: center; gap: 9px; }
+h3 { font-size: 14px; margin: 0 0 2px; font-weight: 600; }
+p { margin: 0; max-width: 78ch; }
+.muted { color: var(--muted); } .small { font-size: 13px; } p.small { max-width: 100ch; } .num { font-variant-numeric: tabular-nums; }
+.card { background: var(--surface); border: 1px solid var(--edge); border-radius: 16px; padding: 18px; margin-top: 14px; min-width: 0; }
+.step { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 13px; font-weight: 650; display: inline-grid; place-items: center; flex: none; }
+.two { display: grid; grid-template-columns: 340px 1fr; gap: 14px; }
+.signs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 12px; }
+.sign { text-align: center; border-radius: 12px; padding: 6px 4px 10px; background: var(--plane); min-width: 0; }
+.sign canvas { width: 100%; height: 118px; }
+.sign .name { font-weight: 600; margin: 2px 0 7px; }
+.group { display: inline-flex; border: 1px solid var(--axis); border-radius: 9px; overflow: hidden; }
+button { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 9px; padding: 7px 13px; cursor: pointer; }
+.group button { border: 0; border-radius: 0; padding: 4px 10px; font-size: 13px; }
+.group button + button { border-left: 1px solid var(--axis); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--ours); outline-offset: 2px; }
+#play { background: var(--ink); color: var(--surface); font-weight: 600; min-width: 88px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+#ring { display: block; width: 100%; max-width: 300px; margin: 6px auto 4px; cursor: grab; touch-action: none; user-select: none; }
+#ring:active { cursor: grabbing; }
+input[type="range"] { accent-color: var(--ink); }
+.slider { display: flex; gap: 10px; align-items: center; width: 100%; }
+.slider input { flex: 1; min-width: 80px; }
+.switch { display: flex; gap: 10px; align-items: center; cursor: pointer; font-weight: 600; margin-top: 12px; }
+.switch input { appearance: none; width: 42px; height: 25px; border-radius: 13px; background: var(--axis); position: relative; margin: 0; cursor: pointer; flex: none; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; width: 19px; height: 19px; border-radius: 50%; background: #fff; top: 3px; left: 3px; transition: left .15s; }
+.switch input:checked { background: var(--ours); }
+.switch input:checked::after { left: 20px; }
+.use { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 14px; margin-top: 10px; align-items: start; }
+.use canvas { width: 100%; height: 232px; }
+.answer { display: flex; align-items: center; gap: 12px; margin: 2px 0 10px; min-height: 66px; }
+.answer .emoji { font-size: 52px; line-height: 1.15; width: 66px; text-align: center; }
+.answer .word { font-size: 26px; font-weight: 660; line-height: 1.2; }
+.verdict { font-size: 13px; display: flex; align-items: center; gap: 7px; color: var(--muted); min-height: 20px; }
+.verdict i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.bars { display: grid; grid-template-columns: auto 1fr 2.6em; gap: 5px 10px; align-items: center; font-size: 13px; }
+.track { height: 9px; background: var(--grid); border-radius: 0 4px 4px 0; overflow: hidden; }
+.fill { height: 9px; border-radius: 0 4px 4px 0; width: 0; background: var(--first); }
+.plot { position: relative; margin-top: 8px; }
+#raster { display: block; width: 100%; height: 186px; cursor: pointer; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 6px 10px; font-size: 13px; display: none; box-shadow: 0 2px 10px rgba(0,0,0,.12); z-index: 2; white-space: nowrap; }
+.score { font-size: 30px; font-weight: 680; line-height: 1.1; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.swatch { width: 14px; height: 10px; border-radius: 3px; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.three canvas, #fit { display: block; width: 100%; height: 170px; }
+#fit { height: 150px; }
+.note { border-left: 3px solid var(--wrong); padding: 2px 0 2px 12px; margin: 12px 0; }
+.about p + p, .about ul { margin: 8px 0 0; }
+.about ul { padding-left: 20px; }
+a { color: inherit; }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr; } .three { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { h1 { font-size: 24px; } .signs { grid-template-columns: repeat(3, 1fr); } .use { grid-template-columns: 1fr 1fr; } .use > :nth-child(2) { grid-column: 1 / -1; order: -1; } }
+</style>
+</head>
+<body class="viz-root">
+<main>
+  <h1>Teach a wristband a new hand sign with one example</h1>
+  <p>FlexOnce reads muscle signals at the wrist. Show it a sign for two seconds, take the band off, put it on again: it still knows the sign, even if the band is turned or sits the wrong way round. The signals below are real, from one person in Meta's public dataset whom the method had never seen. Everything is calculated live in your browser.</p>
+  <p class="note small" id="design" hidden></p>
+
+  <section class="card">
+    <h2><span class="step">1</span> Teach: two seconds per sign</h2>
+    <div class="signs" id="signs"></div>
+    <p class="small muted" style="margin-top:10px">The buttons choose which two seconds of the first wear are the example. Take another one and see what changes below. The hands come from camera tracking and are only for you: the band sees nothing but muscle signals.</p>
+  </section>
+
+  <div class="two">
+    <section class="card">
+      <h2><span class="step">2</span> Put it on again, any way</h2>
+      <svg id="ring" viewBox="-150 -138 300 276" role="img" aria-label="Cross-section of the wrist with the 16 electrodes of the band"></svg>
+      <label class="slider small"><span>Turn</span><input id="turn" type="range" min="0" max="15" step="1" value="0" aria-label="Turn the band by this many electrodes"><span class="num" id="turnText" style="min-width:5.6em"></span></label>
+      <div class="row" style="margin-top:10px"><button id="flip" type="button" aria-pressed="false">Wrong way round</button><button id="random" type="button">Surprise me</button></div>
+      <label class="switch"><input id="find" type="checkbox" checked role="switch"> The band finds its own position</label>
+      <p class="small muted" id="found" style="margin:6px 0 12px; min-height:3em"></p>
+      <h3>How well does each turn fit?</h3>
+      <canvas id="fit" role="img" aria-label="Likeness of the wrist pattern now and in the first wear, for every turn"></canvas>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between"><h2><span class="step">3</span> It still knows your signs</h2><button id="play" type="button">Play</button></div>
+      <div class="use">
+        <div><div class="small muted">What the hand does</div><canvas id="hand" role="img" aria-label="Tracked hand"></canvas></div>
+        <div>
+          <div class="small muted">FlexOnce says</div>
+          <div class="answer"><span class="emoji" id="emoji"></span><div><div class="word" id="word"></div><div class="verdict"><i id="dot"></i><span id="verdict"></span></div></div></div>
+          <div class="small muted" style="margin-bottom:4px">Similarity to the taught examples</div>
+          <div class="bars" id="bars"></div>
+        </div>
+        <div><div class="small muted">What the band measures</div><canvas id="signals" role="img" aria-label="Muscle signals of the last two seconds at 16 electrodes"></canvas></div>
+      </div>
+      <div class="row" style="justify-content:space-between; align-items:flex-end; margin-top:18px">
+        <div><span class="score num" id="score"></span> <span id="scoreText"></span><div class="small muted" id="other"></div></div>
+      </div>
+      <div class="plot"><canvas id="raster" role="img" aria-label="Recognized sign at every moment"></canvas><div class="tip" id="tip" role="status"></div></div>
+      <div class="legend" style="margin-top:6px"><span><i class="swatch" style="background:var(--lane)"></i>sign that the hand shows</span><span><i class="swatch" style="background:var(--ours)"></i>recognized, right</span><span><i class="swatch" style="background:var(--wrong)"></i>recognized, wrong</span></div>
+      <p class="small muted" style="margin-top:6px">Nine seconds of every sign in the second wear, ten decisions per second. Each one looks back two seconds. Click to jump.</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="three">
+      <div><h2>How the band finds its position</h2>
+        <p class="small muted" style="margin-top:6px">Every wrist has a pattern around it, like a fingerprint: strong signals here, weak ones there. The band learns it from ordinary movement and slides it over the pattern of the first wear, all the way round, and once more mirrored. The best fit wins. Only the shape counts, not the height.</p>
+        <p class="small muted" style="margin-top:6px">No special gesture and no trained model are needed.</p></div>
+      <div><h3>Measured now</h3><div class="small muted">Usual signal at each of the 16 electrodes</div><canvas id="before" role="img" aria-label="Usual signal at each electrode, first wear and now"></canvas></div>
+      <div><h3>After turning back</h3><div class="small muted">The same signal at the places of the first wear</div><canvas id="after" role="img" aria-label="Usual signal after turning the ring back"></canvas></div>
+    </div>
+  </section>
+
+  <section class="card small muted about" id="about"></section>
+</main>
+<script>
+"use strict";
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
+const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const mod = (a, n) => ((a % n) + n) % n;
+
+// ------------------------------------------------------------------------------------------------ numbers in the page
+const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer;
+const floats = text => new Float32Array(bytes(text));
+function halves(text) {  // IEEE half precision -> Float32Array
+  const u = new Uint16Array(bytes(text)), out = new Float32Array(u.length);
+  for (let i = 0; i < u.length; i++) {
+    const s = u[i] & 0x8000 ? -1 : 1, e = (u[i] >> 10) & 31, f = u[i] & 1023;
+    out[i] = e === 0 ? s * f * 2 ** -24 : s * (1 + f / 1024) * 2 ** (e - 15);
+  }
+  return out;
+}
+const LOUD = Float32Array.from({ length: 255 }, (_, i) => { const v = (i - 127) / 127; return Math.sign(v) * (Math.exp(Math.abs(v) * Math.log(256)) - 1) / 255 * DATA.top; });
+const microvolts = q => Float32Array.from(q, v => LOUD[v + 127]);
+
+// ------------------------------------------------------------------------------------------------ the method (as in signals.py, wear.py, study.py and metric.py)
+const E = 16, K = 24, N = 64, HOP = DATA.hop, WINDOW = DATA.window, LEVELS = 6;
+const RANGES = [[23, 78], [78, 187], [187, 460]], NEIGHBOURS = [1, 2, 3];
+const LAGS = RANGES.flatMap(() => NEIGHBOURS.flatMap(k => [k, k])), SIDES = LAGS.map((_, i) => i % 2 ? -1 : 1);
+const LEVEL = Array(LEVELS).fill([0, 1]), COMPARE = LAGS.map((k, i) => [k, SIDES[i]]), SPREAD = LAGS.map(k => [k, 1]);
+const KINDS = { 24: [...LEVEL, ...COMPARE], 48: [...LEVEL, ...COMPARE, ...LEVEL, ...SPREAD], 36: [...LEVEL, ...LEVEL, ...LEVEL, ...COMPARE] };
+
+const signalNumbers = (() => {  // raw signals (samples x 16) -> time steps x 16 x 24
+  const B = DATA.bins, taper = floats(DATA.taper), bands = floats(DATA.bands), wave = [new Float32Array(B * N), new Float32Array(B * N)];
+  for (let b = 0; b < B; b++) for (const part of [0, 1]) {
+    let mean = 0;
+    for (let n = 0; n < N; n++) { const a = 2 * Math.PI * (b + DATA.firstBin) * n / N, v = taper[n] * (part ? -Math.sin(a) : Math.cos(a)); wave[part][b * N + n] = v; mean += v / N; }
+    for (let n = 0; n < N; n++) wave[part][b * N + n] -= mean;
+  }
+  const hertz = Array.from({ length: B }, (_, b) => (b + DATA.firstBin) * 1000 / N);
+  const range = RANGES.map(([a, z]) => [hertz.findIndex(f => f >= a), hertz.filter(f => f < z).length]);
+  function smooth(v, steps, width) {  // average with the time steps before and after
+    const out = new Float32Array(v.length);
+    for (let t = 0; t < steps; t++) for (let i = 0; i < width; i++) out[t * width + i] = (v[Math.max(t - 1, 0) * width + i] + v[t * width + i] + v[Math.min(t + 1, steps - 1) * width + i]) / 3;
+    return out;
+  }
+  return emg => {
+    const steps = Math.floor((emg.length / E - N) / HOP) + 1, re = new Float32Array(steps * E * B), im = new Float32Array(steps * E * B), out = new Float32Array(steps * E * K), x = new Float32Array(N);
+    for (let t = 0; t < steps; t++) for (let e = 0; e < E; e++) {
+      for (let n = 0; n < N; n++) x[n] = emg[(t * HOP + n) * E + e];
+      const at = (t * E + e) * B;
+      for (let b = 0; b < B; b++) {
+        let r = 0, i = 0;
+        for (let n = 0, w = b * N; n < N; n++, w++) { r += wave[0][w] * x[n]; i += wave[1][w] * x[n]; }
+        re[at + b] = r; im[at + b] = i;
+      }
+      for (let l = 0; l < LEVELS; l++) {
+        let p = 0;
+        for (let b = 0; b < B; b++) p += bands[l * B + b] * (re[at + b] ** 2 + im[at + b] ** 2);
+        out[(t * E + e) * K + l] = Math.log10(p + 1e-2);
+      }
+    }
+    range.forEach(([a, z], r) => {
+      let own = new Float32Array(steps * E);
+      for (let i = 0; i < own.length; i++) for (let b = a; b < z; b++) own[i] += re[i * B + b] ** 2 + im[i * B + b] ** 2;
+      own = smooth(own, steps, E);
+      NEIGHBOURS.forEach((k, j) => {
+        let same = new Float32Array(steps * E), ahead = new Float32Array(steps * E);
+        for (let t = 0; t < steps; t++) for (let e = 0; e < E; e++) {
+          const p = t * E + e, q = t * E + mod(e - k, E);
+          for (let b = a; b < z; b++) {
+            const r1 = re[p * B + b], i1 = im[p * B + b], r2 = re[q * B + b], i2 = im[q * B + b];
+            same[p] += r1 * r2 + i1 * i2; ahead[p] += i1 * r2 - r1 * i2;
+          }
+        }
+        same = smooth(same, steps, E); ahead = smooth(ahead, steps, E);
+        const c = LEVELS + 6 * r + 2 * j;
+        for (let t = 0; t < steps; t++) for (let e = 0; e < E; e++) {
+          const p = t * E + e, size = Math.sqrt(own[p] * own[t * E + mod(e - k, E)] + 0.1) / 2;
+          out[p * K + c] = same[p] / size; out[p * K + c + 1] = ahead[p] / size;
+        }
+      });
+    });
+    return { steps, values: out };
+  };
+})();
+
+function summaries(x, starts) {  // average and spread of windows of 2 seconds: windows x 16 x 48
+  const w = E * K, sum = new Float64Array((x.steps + 1) * w), squares = new Float64Array((x.steps + 1) * w);
+  for (let t = 0; t < x.steps; t++) for (let i = 0; i < w; i++) {
+    const v = x.values[t * w + i];
+    sum[(t + 1) * w + i] = sum[t * w + i] + v; squares[(t + 1) * w + i] = squares[t * w + i] + v * v;
+  }
+  return starts.map(s => {
+    const z = new Float32Array(2 * w);
+    for (let e = 0; e < E; e++) for (let k = 0; k < K; k++) {
+      const i = e * K + k, mean = (sum[(s + WINDOW) * w + i] - sum[s * w + i]) / WINDOW;
+      z[e * 2 * K + k] = mean;
+      z[e * 2 * K + K + k] = Math.sqrt(Math.max((squares[(s + WINDOW) * w + i] - squares[s * w + i]) / WINDOW - mean * mean, 0));
+    }
+    return z;
+  });
+}
+
+// The band put on in another way: the electrodes are renumbered (simulated in software)
+function putOn(v, width, by, flip) {
+  const kinds = KINDS[width], out = new Float32Array(v.length);
+  for (let e = 0; e < E; e++) for (let i = 0; i < width; i++) {
+    const old = mod(e - by, E), [lag, side] = kinds[i];
+    out[e * width + i] = flip ? side * v[mod(E - 1 - old + lag, E) * width + i] : v[old * width + i];
+  }
+  return out;
+}
+const putOnDead = (dead, by, flip) => dead.map((_, e) => { const old = mod(e - by, E); return dead[flip ? E - 1 - old : old]; });
+
+function turnRing(v, by, width) {  // also by fractions: then two neighbours are mixed
+  const k = Math.floor(by), part = by - k, out = new Float64Array(v.length);
+  for (let e = 0; e < E; e++) for (let i = 0; i < width; i++) out[e * width + i] = (1 - part) * v[mod(e - k, E) * width + i] + (part ? part * v[mod(e - k - 1, E) * width + i] : 0);
+  return out;
+}
+
+const PARTS = [[0, 6], [6, 12], [12, 18], [18, 36]];
+function likeness(a, b, deadA, deadB) {  // correlation of two fingerprints around the ring
+  const ok = [...Array(E).keys()].filter(e => !deadA[e] && !deadB[e]);
+  if (ok.length < 6) return -1;
+  let total = 0;
+  for (const [from, to] of PARTS) {
+    let uv = 0, uu = 0, vv = 0;
+    for (let i = from; i < to; i++) {
+      let ma = 0, mb = 0;
+      for (const e of ok) { ma += a[e * 36 + i] / ok.length; mb += b[e * 36 + i] / ok.length; }
+      for (const e of ok) { const u = a[e * 36 + i] - ma, v = b[e * 36 + i] - mb; uv += u * v; uu += u * u; vv += v * v; }
+    }
+    total += uv / Math.sqrt(uu * vv + 1e-9) / PARTS.length;
+  }
+  return total;
+}
+function slide(print, dead) {  // the likeness with the first wear for every turn, half electrode by half electrode
+  const out = [];
+  for (let by = -8; by <= 8; by += 0.5) out.push({ by, fit: likeness(turnRing(print, by, 36), REFERENCE.print, turnRing(dead.map(Number), by, 1).map(v => v > 0), REFERENCE.dead) });
+  const best = [...out].sort((a, b) => Math.abs(a.by) - Math.abs(b.by)).reduce((m, v) => v.fit > m.fit + 1e-9 ? v : m, { by: 0, fit: -2 });
+  return { all: out, best };
+}
+function findPosition(print, dead) {
+  const normal = slide(print, dead), mirrored = slide(putOn(print, 36, 0, true), putOnDead(dead, 0, true));
+  const flip = mirrored.best.fit > normal.best.fit + 0.05;  // it must fit better, because it is rare
+  return { turn: (flip ? mirrored : normal).best.by, mirrored: flip, fit: (flip ? mirrored : normal).best.fit, normal: normal.all, other: mirrored.all };
+}
+
+function fillMatrix(bad) {  // a dead electrode becomes the average of its nearest working neighbours
+  const m = new Float64Array(E * E), good = [...Array(E).keys()].filter(e => !bad[e]);
+  for (let i = 0; i < E; i++) {
+    if (!bad[i] || !good.length) { m[i * E + i] = 1; continue; }
+    const before = good.filter(g => g < i), after = good.filter(g => g > i);
+    const a = before.length ? before[before.length - 1] : good[good.length - 1] - E, b = after.length ? after[0] : good[0] + E, w = (i - a) / (b - a);
+    m[i * E + mod(a, E)] += 1 - w; m[i * E + mod(b, E)] += w;
+  }
+  return m;
+}
+const straightener = (dead, turn, mirrored) => KINDS[24].map(([lag, side]) => {
+  let m = fillMatrix(dead.map((d, e) => d || dead[mod(e - lag, E)]));
+  if (mirrored) { const old = m; m = new Float64Array(E * E); for (let e = 0; e < E; e++) for (let i = 0; i < E; i++) m[e * E + i] = side * old[mod(E - 1 - e + lag, E) * E + i]; }
+  return turnRing(m, turn, E);
+});
+function straighten(z, matrix) {
+  const out = new Float32Array(z.length);
+  for (let k = 0; k < 2 * K; k++) {
+    const m = matrix[k % K];
+    for (let o = 0; o < E; o++) { let s = 0; for (let e = 0; e < E; e++) { const w = m[o * E + e]; if (w) s += (k < K ? w : Math.abs(w)) * z[e * 2 * K + k]; } out[o * 2 * K + k] = s; }
+  }
+  return out;
+}
+
+const WEIGHTS = halves(DATA.weights), DIMS = DATA.dims, TYPICAL = floats(DATA.typicalSpread), EARLIER = floats(DATA.earlier);
+const REFERENCE = { print: floats(DATA.reference.print), dead: DATA.reference.dead };
+function vector(z, matrix, usual) {  // turn the ring back, remove what is usual, compare as other people taught it
+  const s = straighten(z, matrix), n = E * 2 * K, y = new Float64Array(DIMS);
+  for (let i = 0; i < n; i++) {
+    const v = (s[i] - usual[i]) / (DATA.own * usual[n + i] + DATA.typicalShare * TYPICAL[i % (2 * K)] + 1e-3);
+    for (let d = 0, w = i * DIMS; d < DIMS; d++, w++) y[d] += v * WEIGHTS[w];
+  }
+  const size = Math.sqrt(y.reduce((a, v) => a + v * v, 0));
+  return y.map(v => v / size);
+}
+const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+
+const FIRST = { matrix: straightener(DATA.first.dead, DATA.first.turn, DATA.first.mirrored), usual: floats(DATA.first.usual) };
+const SECOND = { print: floats(DATA.second.print), dead: DATA.second.dead, asWorn: floats(DATA.second.asWorn), levels: Object.fromEntries(Object.entries(DATA.second.levels).map(([k, v]) => [k, floats(v)])) };
+function wearing(by, flip, find) {  // everything the band knows about itself in this position
+  const print = putOn(SECOND.print, 36, by, flip), dead = putOnDead(SECOND.dead, by, flip), found = findPosition(print, dead);
+  if (find) {
+    const key = mod(Math.round(2 * (found.mirrored ? found.turn - by : found.turn + by)), 2 * E) + (found.mirrored !== flip ? "m" : "");
+    return { print, dead, found, matrix: straightener(dead, found.turn, found.mirrored), usual: SECOND.levels[key] || SECOND.levels[Object.keys(SECOND.levels)[0]] };
+  }
+  const n = E * 2 * K, usual = new Float32Array(2 * n);
+  for (const part of [0, n]) putOn(SECOND.asWorn.subarray(part, part + n), 48, by, flip).forEach((v, i) => { usual[part + i] = DATA.trust * (part ? Math.abs(v) : v) + (1 - DATA.trust) * EARLIER[part + i]; });
+  return { print, dead, found, matrix: straightener(dead, 0, false), usual };
+}
+
+// ------------------------------------------------------------------------------------------------ the recordings
+const TAUGHT = new Int8Array(bytes(DATA.taught)), EMG = new Int8Array(bytes(DATA.emg)), POSES = new Int16Array(bytes(DATA.poses));
+const pieceSignals = DATA.pieces.map((p, i) => EMG.subarray(p.at * E, (DATA.pieces[i + 1] ? DATA.pieces[i + 1].at : EMG.length / E) * E));
+const choices = DATA.signs.map((_, g) => DATA.examples.map((e, i) => [e, i]).filter(([e]) => e.sign === g).map(([, i]) => i));
+const decisions = [], taughtVectors = [];  // one decision every 0.1 s: which piece, at which time step its two seconds start, their numbers
+const state = { turn: 0, flip: false, find: true, chosen: [...DATA.chosen], at: 0, playing: false, wear: null, answers: [], other: 0 };
+const by = () => state.flip ? state.turn : mod(-state.turn, E);
+
+function prepare() {
+  const each = DATA.samples * E;
+  DATA.examples.forEach((_, i) => { taughtVectors.push(vector(summaries(signalNumbers(microvolts(TAUGHT.subarray(i * each, (i + 1) * each))), [0])[0], FIRST.matrix, FIRST.usual)); });
+  let k = 0;
+  DATA.pieces.forEach((p, i) => {
+    const starts = [];
+    for (let s = 0; s + WINDOW <= p.frames; s += DATA.step) starts.push(s);
+    summaries(signalNumbers(microvolts(pieceSignals[i])), starts).forEach((z, j) => decisions.push({ piece: i, start: starts[j], sign: p.sign, counts: DATA.checked[k++] === 1, z }));
+  });
+}
+function answersFor(wear) {
+  return decisions.map(d => {
+    const v = vector(putOn(d.z, 48, by(), state.flip), wear.matrix, wear.usual), similar = state.chosen.map((c, g) => dot(v, taughtVectors[choices[g][c]]));
+    return { similar, best: similar.indexOf(Math.max(...similar)) };
+  });
+}
+function share(answers, sign = null) {  // the average over the signs, like in the study
+  const of = g => { const mine = decisions.map((d, i) => [d, answers[i]]).filter(([d]) => d.counts && d.sign === g); return mine.length ? mine.filter(([d, a]) => a.best === g).length / mine.length : NaN; };
+  if (sign !== null) return of(sign);
+  const all = DATA.signs.map((_, g) => of(g)).filter(v => !isNaN(v));
+  return all.reduce((a, b) => a + b, 0) / all.length;
+}
+
+// ------------------------------------------------------------------------------------------------ the same numbers as the study code?
+function compareWithPython() {
+  let worst = 0; const each = DATA.samples * E;
+  for (const c of DATA.check) {
+    let v;
+    if ("example" in c) v = taughtVectors[c.example];
+    else {
+      const q = pieceSignals[c.piece].subarray(c.start * HOP * E, c.start * HOP * E + each), w = wearing(c.by, c.flip, c.find);
+      v = vector(putOn(summaries(signalNumbers(microvolts(q)), [0])[0], 48, c.by, c.flip), w.matrix, w.usual);
+    }
+    c.vector.forEach((x, i) => { worst = Math.max(worst, Math.abs(x - v[i])); });
+  }
+  return worst;
+}
+
+// ================================================================================================ from here on: the page
+function recalculate() {
+  const yes = wearing(by(), state.flip, true), no = wearing(by(), state.flip, false), a = answersFor(yes), b = answersFor(no);
+  state.wear = state.find ? yes : no;
+  state.answers = state.find ? a : b;
+  state.other = share(state.find ? b : a);
+  drawAll();
+}
+
+// ------------------------------------------------------------------------------------------------ the hand (joint angles -> drawing; joint positions and axes: UmeTrack by Meta)
+const JOINTS = [[20.069,-11.554,10.497],[35.958,-19.158,28.028],[59.219,-34.308,44.956],[83.123,-43.712,66.913],[95.996,-7.316,23.551],[95.996,-7.316,23.551],[133.754,-10.55,22.022],[157.92,-12.769,20.692],[95.647,-2.543,1.726],[95.647,-2.543,1.726],[138.116,-7.021,-2.64],[165.356,-9.793,-5.686],[88.694,-6.529,-17.465],[88.694,-6.529,-17.465],[126.314,-10.885,-26.761],[151.888,-14.169,-33.192],[77.896,-13.691,-35.054],[77.896,-13.691,-35.054],[107.403,-18.117,-42.367],[126.403,-20.972,-48.955]];
+const AXES = [[0.8754,0.4761,-0.0843],[-0.5402,0.2526,0.8028],[0.5274,0.8427,-0.1083],[0.4144,0.9101,-0.0048],[-0.0556,-0.9967,-0.0599],[-0.0039,0.0602,-0.9982],[-0.0518,0.0125,-0.9986],[-0.0875,-0.0173,-0.996],[-0.0433,-0.9989,0.0176],[-0.0982,-0.0133,-0.9951],[-0.1165,-0.034,-0.9926],[-0.2188,-0.1103,-0.9695],[-0.0412,-0.9934,0.1069],[-0.2406,-0.0939,-0.9661],[-0.2813,-0.1558,-0.9469],[-0.2775,-0.1655,-0.9464],[-0.0445,-0.969,0.2431],[-0.3117,-0.2177,-0.9249],[-0.3937,-0.278,-0.8762],[-0.3022,-0.2903,-0.908]];
+const TIPS = [[96.896,-51.404,85.816],[180.03,-10.573,17.94],[189.862,-6.591,-9.401],[175.688,-14.208,-38.479],[147.629,-21.194,-54.572]];
+function rotateAbout(p, axis, centre, angle) {
+  const c = Math.cos(angle), s = Math.sin(angle), v = p.map((x, i) => x - centre[i]), [a, b, d] = axis, k = (a * v[0] + b * v[1] + d * v[2]) * (1 - c);
+  return [v[0] * c + (b * v[2] - d * v[1]) * s + a * k + centre[0], v[1] * c + (d * v[0] - a * v[2]) * s + b * k + centre[1], v[2] * c + (a * v[1] - b * v[0]) * s + d * k + centre[2]];
+}
+function handPoints(angles) {  // five fingers with five points each
+  return TIPS.map((tip, f) => [0, 1, 2, 3, 4].map(n => {
+    let p = n < 4 ? JOINTS[4 * f + n] : tip;
+    for (let j = n - 1; j >= 0; j--) p = rotateAbout(p, AXES[4 * f + j], JOINTS[4 * f + j], angles[4 * f + j]);
+    return p;
+  }));
+}
+function drawHand(canvas, angles, seen = true) {
+  const { g, w, h } = sharp(canvas), size = h / 262, yaw = 0.30, side = DATA.side === "left" ? -1 : 1;
+  const flat = p => { const r = -p[2] + 8, t = -p[1]; return { x: w / 2 - side * -(r * Math.cos(yaw) + t * Math.sin(yaw)) * size * -1, y: h - 52 * size - p[0] * size, depth: t * Math.cos(yaw) - r * Math.sin(yaw) }; };
+  const fingers = handPoints(angles).map(f => f.map(flat)), skin = css("--hand"), line = css("--hand-edge"), wide = [21, 18, 18, 17, 15].map(v => v * size);
+  g.lineCap = g.lineJoin = "round";
+  g.globalAlpha = seen ? 1 : 0.35;
+  const wristAt = [[-30, 0, 25], [-30, 0, -26]].map(flat), corner = [[8, -6, 27], [8, -6, -26]].map(flat);
+  const palm = [wristAt[0], corner[0], fingers[0][1], fingers[1][0], fingers[2][0], fingers[3][0], fingers[4][0], corner[1], wristAt[1]];
+  const path = points => { g.beginPath(); points.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); };
+  const stroke = (points, color, width) => { path(points); g.strokeStyle = color; g.lineWidth = width; g.stroke(); };
+  const order = fingers.map((f, i) => ({ i, f, depth: (f[2].depth + f[3].depth + f[4].depth) / 3 })).sort((a, b) => a.depth - b.depth);
+  const finger = ({ f, i }) => { stroke(f, line, wide[i] + 2.6); stroke(f, skin, wide[i]); };
+  const palmDepth = 22, body = () => {
+    path(palm); g.closePath(); g.strokeStyle = line; g.lineWidth = 15 * size + 2.6; g.stroke(); g.strokeStyle = g.fillStyle = skin; g.lineWidth = 15 * size; g.stroke(); g.fill();
+    fingers.forEach((f, i) => { if (i) stroke(f.slice(0, 2).map((p, n) => n ? { x: f[0].x + (p.x - f[0].x) * 0.3, y: f[0].y + (p.y - f[0].y) * 0.3 } : p), skin, wide[i]); });
+  };
+  order.filter(o => o.depth < palmDepth).forEach(finger); body(); order.filter(o => o.depth >= palmDepth).forEach(finger);
+  g.globalAlpha = 1;
+  const a = flat([-26, 0, 34]), b = flat([-26, 0, -34]), left = Math.min(a.x, b.x), width = Math.abs(a.x - b.x);  // the band
+  g.fillStyle = css("--band"); g.beginPath(); g.roundRect(left, a.y - 13 * size, width, 26 * size, 6 * size); g.fill();
+  g.fillStyle = css("--ours"); for (let k = 0; k < 5; k++) { g.beginPath(); g.roundRect(left + width * (k + 0.5) / 5 - 4.5 * size, a.y - 4.5 * size, 9 * size, 9 * size, 2 * size); g.fill(); }
+}
+const poseAt = (piece, step) => { const p = DATA.pieces[piece], i = Math.min(p.pose + (step >> 1), POSES.length / 20 - 1); return Array.from(POSES.subarray(i * 20, i * 20 + 20), v => v * DATA.poseUnit); };
+
+// ------------------------------------------------------------------------------------------------ drawings
+function sharp(canvas) {  // a canvas in the resolution of the screen
+  const r = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r); }
+  const g = canvas.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  g.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif'; g.textBaseline = "middle";
+  return { g, w, h };
+}
+const SVG = (tag, props) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, v); return e; };
+const usualStrength = (print, e) => { let s = 0; for (let l = 0; l < LEVELS; l++) s += print[e * 36 + l] / LEVELS; return s; };
+const place = e => mod(state.flip ? E - 1 - e + state.turn : e + state.turn, E);  // where on the wrist electrode e sits now
+const angleOf = p => Math.PI + (p + 0.5) * 2 * Math.PI / E;  // the little-finger side is at the left
+
+function drawRing() {
+  const svg = $("ring"), level = [...Array(E).keys()].map(e => REFERENCE.dead[e] ? NaN : usualStrength(REFERENCE.print, e)), known = level.filter(v => !isNaN(v)), low = Math.min(...known), high = Math.max(...known);
+  svg.replaceChildren(SVG("ellipse", { rx: 88, ry: 76, fill: "var(--wrist)", stroke: "var(--axis)" }));
+  for (let p = 0; p < E; p++) { const a = angleOf(p), v = isNaN(level[p]) ? 0 : (level[p] - low) / (high - low); svg.append(SVG("circle", { cx: 64 * Math.cos(a), cy: 54 * Math.sin(a), r: 3 + 11 * v, fill: "var(--muscle)" })); }
+  svg.append(SVG("ellipse", { cx: -26, cy: 4, rx: 13, ry: 11, fill: "none", stroke: "var(--axis)" }), SVG("ellipse", { cx: 22, cy: 2, rx: 17, ry: 12, fill: "none", stroke: "var(--axis)" }));
+  svg.append(SVG("ellipse", { rx: 99, ry: 87, fill: "none", stroke: "var(--band)", "stroke-width": 3 }));
+  for (let e = 0; e < E; e++) {
+    const a = angleOf(place(e)), x = 99 * Math.cos(a), y = 87 * Math.sin(a), g = SVG("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
+    g.append(SVG("rect", { x: -11, y: -9, width: 22, height: 18, rx: 5, fill: e ? "var(--band)" : "var(--ours)" }));
+    const t = SVG("text", { "text-anchor": "middle", dy: "0.35em", "font-size": 11, "font-weight": 650, fill: e ? "var(--on-band)" : "#fff" }); t.textContent = e + 1; g.append(t);
+    svg.append(SVG("line", { id: `live${e}`, stroke: "var(--ours)", "stroke-width": 7, "stroke-linecap": "round", opacity: 0.9 }), g);
+  }
+  for (const [x, words] of [[-132, "little-finger side"], [132, "thumb side"]]) { const t = SVG("text", { "text-anchor": "middle", "font-size": 11, fill: "var(--muted)", transform: `translate(${x} 0) rotate(${x < 0 ? -90 : 90})`, dy: "0.35em" }); t.textContent = words; svg.append(t); }
+}
+function drawLive(d, step) {  // how strong the signal is right now, as bars around the ring
+  const q = pieceSignals[d.piece];
+  for (let p = 0; p < E; p++) {
+    let s = 0; for (let n = 0; n < 120; n++) { const v = LOUD[q[(Math.max(step * HOP - 120, 0) + n) * E + p] + 127]; s += v * v; }
+    live[p] += 0.5 * (Math.min(Math.sqrt(s / 120) / (0.16 * DATA.top), 1) - live[p]);
+  }
+  for (let e = 0; e < E; e++) { const p = place(e), a = angleOf(p), r = 12 + 24 * live[p], bar = $(`live${e}`); bar.setAttribute("x1", 108 * Math.cos(a)); bar.setAttribute("y1", 96 * Math.sin(a)); bar.setAttribute("x2", (99 + r) * Math.cos(a)); bar.setAttribute("y2", (87 + r) * Math.sin(a)); }
+}
+const live = new Float32Array(E);
+
+function drawSignals(d, step) {
+  const { g, w, h } = sharp($("signals")), q = pieceSignals[d.piece], from = Math.max(step - WINDOW, 0) * HOP, count = WINDOW * HOP, lane = h / E, left = 22, wide = w - left;
+  g.lineWidth = 1; g.font = '10px system-ui, -apple-system, "Segoe UI", sans-serif'; g.textAlign = "right";
+  for (let e = 0; e < E; e++) {
+    const p = place(e), y = (e + 0.5) * lane, scale = lane * 0.95 / (0.62 * DATA.top), dead = state.wear.dead[e];
+    g.strokeStyle = css(dead ? "--axis" : "--ink"); g.fillStyle = css(e ? "--muted" : "--ours"); g.fillText(e + 1, 14, y);
+    if (dead) { g.textAlign = "center"; g.fillText("no contact", left + wide / 2, y); g.textAlign = "right"; continue; }
+    g.beginPath();
+    for (let x = 0; x < wide; x++) {
+      const a = from + Math.floor(x / wide * count), b = from + Math.floor((x + 1) / wide * count);
+      let low = 1e9, high = -1e9;
+      for (let i = a; i < b; i++) { const v = LOUD[q[i * E + p] + 127]; if (v < low) low = v; if (v > high) high = v; }
+      const top = Math.max(-lane, Math.min(lane, high * scale)), bottom = Math.max(-lane, Math.min(lane, low * scale));
+      g.moveTo(left + x + 0.5, y - top - 0.3); g.lineTo(left + x + 0.5, y - bottom + 0.3);
+    }
+    g.stroke();
+  }
+}
+
+const LEFT = 92, RIGHT = 48, GAP = 7;
+const raster = () => { const w = $("raster").clientWidth, n = DATA.pieces.length, inside = (w - LEFT - RIGHT - GAP * (n - 1)) / n, first = DATA.pieces.map((_, i) => decisions.findIndex(d => d.piece === i)), count = DATA.pieces.map((_, i) => decisions.filter(d => d.piece === i).length); return { inside, first, count, x: k => { const d = decisions[k]; return LEFT + d.piece * (inside + GAP) + (k - first[d.piece]) / count[d.piece] * inside; } }; };
+function drawRaster() {
+  const { g, w, h } = sharp($("raster")), r = raster(), n = DATA.signs.length, lane = (h - 6) / n, wide = r.inside / r.count[0] + 0.35;
+  DATA.signs.forEach((s, i) => {
+    const y = 3 + i * lane;
+    g.fillStyle = css("--grid"); g.fillRect(LEFT, y + lane - 0.5, w - LEFT - RIGHT, 1);
+    g.fillStyle = css("--ink"); g.textAlign = "left"; g.fillText(`${s.emoji}  ${s.name}`, 0, y + lane / 2);
+    const v = share(state.answers, i);
+    g.textAlign = "right"; g.fillStyle = css("--muted"); g.fillText(isNaN(v) ? "" : `${Math.round(100 * v)}%`, w, y + lane / 2);
+  });
+  DATA.pieces.forEach((p, i) => { g.fillStyle = css("--lane"); g.beginPath(); g.roundRect(LEFT + i * (r.inside + GAP), 3 + p.sign * lane + 3, r.inside, lane - 6, 5); g.fill(); });
+  const colors = { right: css("--ours"), wrong: css("--wrong"), out: css("--axis") };
+  decisions.forEach((d, k) => { const a = state.answers[k].best; g.fillStyle = !d.counts ? colors.out : a === d.sign ? colors.right : colors.wrong; g.fillRect(r.x(k), 3 + a * lane + lane / 2 - 5, wide, 10); });
+  const k = Math.floor(state.at); g.fillStyle = css("--ink"); g.fillRect(r.x(k), 0, 2, h);
+}
+
+function lines(canvas, series, { low, high, x, ticks, marks = [], yTicks = [] }) {
+  const { g, w, h } = sharp(canvas), left = 30, right = 12, top = 12, bottom = 24, X = v => left + (v - x[0]) / (x[1] - x[0]) * (w - left - right), Y = v => top + (high - v) / (high - low) * (h - top - bottom);
+  g.fillStyle = css("--muted"); g.textAlign = "right";
+  yTicks.forEach(v => { g.fillStyle = css("--grid"); g.fillRect(left, Y(v), w - left - right, 1); g.fillStyle = css("--muted"); g.fillText(v, left - 6, Y(v)); });
+  g.textAlign = "center"; ticks.forEach(([v, words]) => g.fillText(words, X(v), h - 9));
+  for (const s of series) {
+    g.beginPath(); let pen = false;
+    s.points.forEach(([a, b]) => { if (isNaN(b)) { pen = false; return; } pen ? g.lineTo(X(a), Y(b)) : g.moveTo(X(a), Y(b)); pen = true; });
+    g.strokeStyle = css(s.color); g.lineWidth = s.width || 2; g.setLineDash(s.dash || []); g.lineJoin = "round"; g.stroke(); g.setLineDash([]);
+  }
+  marks.forEach(([a, b, color]) => { g.beginPath(); g.arc(X(a), Y(b), 6, 0, 7); g.fillStyle = css(color); g.fill(); g.lineWidth = 2; g.strokeStyle = css("--surface"); g.stroke(); });
+  return { g, X, Y, w, h };
+}
+function drawPosition() {
+  const { print, dead, found } = state.wear, all = [...Array(E).keys()], now = all.map(e => [e + 1, dead[e] ? NaN : usualStrength(print, e)]), first = all.map(e => [e + 1, REFERENCE.dead[e] ? NaN : usualStrength(REFERENCE.print, e)]);
+  const back = turnRing(found.mirrored ? putOn(print, 36, 0, true) : print, found.turn, 36), deadBack = turnRing((found.mirrored ? putOnDead(dead, 0, true) : dead).map(Number), found.turn, 1), after = all.map(e => [e + 1, deadBack[e] > 0 ? NaN : usualStrength(back, e)]);
+  const v = [...now, ...first, ...after].map(p => p[1]).filter(v => !isNaN(v)), low = Math.min(...v) - 0.05, high = Math.max(...v) + 0.32, ticks = [1, 4, 8, 12, 16].map(t => [t, t]);
+  for (const [id, line] of [["before", now], ["after", after]]) {
+    const { g, w } = lines($(id), [{ points: first, color: "--first", width: 3 }, { points: line, color: "--ours" }], { low, high, x: [1, 16], ticks });
+    g.textAlign = "right"; g.fillStyle = css("--ink"); g.fillText("first wear", w - 80, 11); g.fillText("now", w - 12, 11);
+    g.fillStyle = css("--first"); g.fillRect(w - 158, 10, 14, 3); g.fillStyle = css("--ours"); g.fillRect(w - 56, 10, 14, 2);
+  }
+  const best = found.mirrored ? "--other" : "--ours", { g, w } = lines($("fit"), [{ points: found.normal.map(p => [p.by, p.fit]), color: "--ours" }, { points: found.other.map(p => [p.by, p.fit]), color: "--other" }],
+    { low: -0.75, high: 1.3, x: [-8, 8], ticks: [-8, -4, 0, 4, 8].map(t => [t, t > 0 ? `+${t}` : t]), yTicks: [0, 1], marks: [[found.turn, found.fit, best]] });
+  g.textAlign = "right"; g.fillStyle = css("--ink"); g.fillText("normal", w - 148, 11); g.fillText("wrong way round", w - 12, 11);
+  g.fillStyle = css("--ours"); g.fillRect(w - 206, 10, 14, 2); g.fillStyle = css("--other"); g.fillRect(w - 122, 10, 14, 2);
+}
+
+function drawNow() {
+  const k = Math.floor(state.at), d = decisions[k], a = state.answers[k], step = d.start + WINDOW;
+  drawHand($("hand"), poseAt(d.piece, Math.min(d.start + WINDOW + Math.round((state.at - k) * DATA.step), DATA.pieces[d.piece].frames - 1)));
+  drawSignals(d, step); drawLive(d, step); drawRaster();
+  const s = DATA.signs[a.best], right = a.best === d.sign, tone = `var(${!d.counts ? "--first" : right ? "--ours" : "--wrong"})`;
+  $("emoji").textContent = s.emoji; $("word").textContent = s.name;
+  a.similar.forEach((v, g) => { const [fill, text] = barParts[g]; fill.style.width = `${Math.max(0, Math.min(100, 100 * v))}%`; fill.style.background = g === a.best ? tone : ""; text.textContent = v.toFixed(2); });
+  $("dot").style.background = tone; $("verdict").textContent = !d.counts ? "hand not clearly seen" : right ? "right" : `wrong, shown: ${DATA.signs[d.sign].name}`;
+}
+function drawAll() {
+  drawRing(); drawPosition(); drawNow();
+  const found = state.wear.found, turned = mod(found.turn, E), words = n => n === 0 ? "as in the first wear" : `turned by ${n} electrode${n === 1 ? "" : "s"}`;
+  $("turnText").textContent = state.turn ? `${state.turn} of 16` : "not turned";
+  $("found").textContent = state.find ? `Found from ordinary movement: ${words(turned)}${found.mirrored ? ", and the wrong way round" : ""}. The patterns fit with ${found.fit.toFixed(2)} (1 is the same).` : "Switched off: the band believes that it sits as in the first wear.";
+  $("score").textContent = `${Math.round(100 * share(state.answers))}%`;
+  $("scoreText").textContent = "of these moments are recognized, from one example per sign";
+  $("other").textContent = !state.turn && !state.flip ? "Now turn the band in step 2. Guessing gives 20%." : `${state.find ? "Without" : "With"} finding its position it would be ${Math.round(100 * state.other)}%. Guessing gives 20%.`;
+}
+
+// ------------------------------------------------------------------------------------------------ controls
+const barParts = DATA.signs.map(s => { const fill = make("div", { className: "fill" }), text = make("span", { className: "num" }); $("bars").append(make("span", { textContent: `${s.emoji} ${s.name}` }), make("div", { className: "track" }, fill), text); return [fill, text]; });
+DATA.signs.forEach((s, g) => {
+  const canvas = make("canvas"), group = make("span", { className: "group" });
+  group.setAttribute("role", "group"); group.setAttribute("aria-label", `Taught example of ${s.name}`);
+  const show = () => { drawHand(canvas, DATA.examples[choices[g][state.chosen[g]]].pose.map(v => v * DATA.poseUnit)); [...group.children].forEach((b, i) => b.setAttribute("aria-pressed", i === state.chosen[g])); };
+  choices[g].forEach((_, i) => group.append(make("button", { type: "button", textContent: i + 1, onclick: () => { state.chosen[g] = i; show(); recalculate(); } })));
+  $("signs").append(make("div", { className: "sign" }, canvas, make("div", { className: "name", textContent: `${s.emoji} ${s.name}` }), group));
+  s.show = show;
+});
+let waiting = 0;
+function change(values) { Object.assign(state, values); $("turn").value = state.turn; $("flip").setAttribute("aria-pressed", state.flip); $("find").checked = state.find; if (!waiting) waiting = requestAnimationFrame(() => { waiting = 0; recalculate(); }); }
+$("turn").oninput = e => change({ turn: +e.target.value });
+$("flip").onclick = () => change({ flip: !state.flip });
+$("find").onchange = e => change({ find: e.target.checked });
+$("random").onclick = () => { let t = state.turn; while (t === state.turn) t = 1 + Math.floor(Math.random() * (E - 1)); change({ turn: t, flip: Math.random() < 0.5 }); };
+{
+  let from = null;
+  const angle = e => { const r = $("ring").getBoundingClientRect(); return Math.atan2((e.clientY - r.top - r.height / 2) / 87, (e.clientX - r.left - r.width / 2) / 99); };
+  $("ring").onpointerdown = e => { from = { angle: angle(e), turn: state.turn }; $("ring").setPointerCapture(e.pointerId); };
+  $("ring").onpointermove = e => { if (from) { const t = mod(from.turn + Math.round((angle(e) - from.angle) / (2 * Math.PI / E)), E); if (t !== state.turn) change({ turn: t }); } };
+  $("ring").onpointerup = $("ring").onpointercancel = () => { from = null; };
+}
+const kAt = e => { const box = $("raster").getBoundingClientRect(), r = raster(), x = e.clientX - box.left - LEFT, piece = Math.max(0, Math.min(DATA.pieces.length - 1, Math.floor(x / (r.inside + GAP)))), i = Math.floor((x - piece * (r.inside + GAP)) / r.inside * r.count[piece]); return r.first[piece] + Math.max(0, Math.min(r.count[piece] - 1, i)); };
+$("raster").onclick = e => { state.at = kAt(e); drawNow(); };
+$("raster").onpointermove = e => {
+  const k = kAt(e), d = decisions[k], a = state.answers[k], box = $("raster").getBoundingClientRect(), tip = $("tip");
+  tip.textContent = `Hand: ${DATA.signs[d.sign].emoji} ${DATA.signs[d.sign].name}${d.counts ? "" : " (not clearly seen)"}   FlexOnce: ${DATA.signs[a.best].emoji} ${DATA.signs[a.best].name}, similarity ${a.similar[a.best].toFixed(2)}`;
+  tip.style.display = "block"; tip.style.left = `${Math.max(0, Math.min(e.clientX - box.left + 12, box.width - tip.offsetWidth - 4))}px`; tip.style.top = "-34px";
+};
+$("raster").onpointerleave = () => { $("tip").style.display = "none"; };
+let last = 0;
+function tick(now) {
+  if (!state.playing) return;
+  state.at += Math.min(now - last, 200) / 100; last = now;  // ten decisions per second
+  if (state.at >= decisions.length) state.at = 0;
+  drawNow(); requestAnimationFrame(tick);
+}
+function play(on) { state.playing = on; $("play").textContent = on ? "Pause" : "Play"; if (on) { last = performance.now(); requestAnimationFrame(tick); } }
+$("play").onclick = () => play(!state.playing);
+const redraw = () => { if (state.wear) { DATA.signs.forEach(s => s.show()); drawAll(); } };
+window.addEventListener("resize", redraw);
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+
+if (DATA.note) { $("design").hidden = false; $("design").textContent = DATA.note; }
+DATA.signs.forEach(s => s.show());
+setTimeout(() => {
+  prepare();
+  const start = new URLSearchParams(location.hash.slice(1));  // a link to a certain state: #turn=5&flip=1&find=0&at=120&still=1
+  change({ turn: mod(+start.get("turn") || 0, E), flip: start.get("flip") === "1", find: start.get("find") !== "0", at: Math.min(+start.get("at") || 0, decisions.length - 1) });
+  recalculate();
+  const worst = compareWithPython(), pc = v => `${Math.round(100 * v)}%`;
+  window.worst = worst;
+  $("about").innerHTML = `<p><strong>What is real and what is simulated.</strong> The muscle signals, the hand poses and the two wears are real recordings. The band was taken off and put on again between them. Turning it further, and wearing it the wrong way round, is simulated here by renumbering the electrodes; a real turn also changes the contact with the skin.</p>
+<p><strong>Who is this?</strong> Not the best person, but the one with the median accuracy: ${pc(DATA.accuracy)} for this wrist, averaged over all examples and wears (median of all people: ${pc(DATA.median)}). The page starts with examples that give this typical result. The comparison was learned from other people only.</p>
+<p><strong>What counts.</strong> The percentage is the average over the five signs. Moments in which the cameras do not clearly see the sign are gray in the timeline and do not count.${DATA.second.dead.some(Boolean) ? " Electrodes without contact are noticed by the band and filled from their neighbours." : ""}</p>
+<p><strong>Check.</strong> This page and the Python code of the study give the same 120 numbers for ${DATA.check.length} test cases: the largest difference is ${worst.toFixed(4)}.</p>
+<p>Recordings: <a href="https://github.com/facebookresearch/emg2pose">emg2pose</a> by Meta, CC BY-NC-SA 4.0 (changed: shortened, 1 kHz, 8 bits). Hand model: <a href="https://github.com/facebookresearch/UmeTrack">UmeTrack</a> by Meta, CC BY-NC 4.0. This page is under CC BY-NC-SA 4.0. Independent project, not affiliated with Meta or Apple.</p>`;
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && !start.has("still")) play(true);
+}, 30);
+</script>
+</body>
+</html>

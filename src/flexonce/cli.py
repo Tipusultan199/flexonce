@@ -222,6 +222,10 @@ def main() -> None:
     c = sub.add_parser("coreml", help="write the Core ML model for Apple devices (checked and timed on a Mac)")
     c.add_argument("--model", default="src/flexonce/data/model.npz")
     c.add_argument("--where", default="flexonce.mlpackage")
+    c = sub.add_parser("demo", help="build the demo page (one HTML file) from the excerpt that the study wrote")
+    c.add_argument("--clip", default="results/main/demo_clip.npz")
+    c.add_argument("--where", default="docs/demo.html")
+    c.add_argument("--note", default="", help="a remark at the top of the page")
     c = sub.add_parser("try", help="the whole idea on made-up people, in about a minute, without the dataset")
     c.add_argument("--where", default="data/try")
     a = p.parse_args()
@@ -235,6 +239,10 @@ def main() -> None:
         from .export import coreml
 
         coreml(Path(a.model), Path(a.where))
+    elif a.command == "demo":
+        from .demo import build
+
+        print(json.dumps(build(Path(a.clip), Path(a.where), a.note), indent=1))
     else:
         from .tour import tour
 

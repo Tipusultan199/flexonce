@@ -1,38 +1,14 @@
-"""The whole study on made-up people, exactly as it runs on the cluster: every stage, the report, the ZIP, and starting again.
-
-The networks are trained on the graphics card if there is one, so the setup on a cluster also tests that.
-"""
+"""The whole study on made-up people, exactly as it runs on the cluster: every stage, the report, the ZIP, and starting again."""
 
 import json
 import pickle
-import sys
 import zipfile
-from pathlib import Path
 
 import numpy as np
-import pytest
-import torch
+from conftest import ROOT, call
 
 from flexonce import cli, study
 from flexonce.study import RECIPES, Recipe
-
-ROOT = Path(__file__).parents[1]
-
-
-@pytest.fixture(scope="module")
-def finished(folder, tmp_path_factory):
-    out = tmp_path_factory.mktemp("study") / "smoke"
-    call(folder, out)
-    return out
-
-
-def call(folder, out, *more):
-    before, device = sys.argv, "cuda" if torch.cuda.is_available() else "cpu"
-    sys.argv = ["flexonce", "run", "-c", str(ROOT / "configs/smoke.yaml"), "--data", str(folder), "--out", str(out), "--device", device, "--zip", str(out.parent / "results.zip"), *more]
-    try:
-        cli.main()
-    finally:
-        sys.argv = before
 
 
 def test_report_is_complete(finished):

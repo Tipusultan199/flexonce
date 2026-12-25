@@ -36,7 +36,7 @@ jobs:
         run: ruff check .
       - name: Tests of the parts
         if: matrix.part == 'parts'
-        run: python -m pytest --ignore=tests/test_pipeline.py
+        run: python -m pytest --ignore=tests/test_pipeline.py --ignore=tests/test_demo.py
       - name: The whole study on made-up data
         if: matrix.part == 'whole study'
-        run: python -m pytest tests/test_pipeline.py
+        run: python -m pytest tests/test_pipeline.py tests/test_demo.py

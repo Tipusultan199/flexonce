@@ -53,9 +53,9 @@ export OMP_NUM_THREADS=2 MPLCONFIGDIR=${MPLCONFIGDIR:-$PWD/cache/matplotlib}
 mkdir -p "$MPLCONFIGDIR"
 ONNX=tests/test_networks.py::test_the_onnx_file_gives_the_same_vectors
 # two parts that do not depend on each other, at the same time
-.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_pipeline.py > logs/tests-study.txt 2>&1 & STUDY=$!
+.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_pipeline.py tests/test_demo.py > logs/tests-study.txt 2>&1 & STUDY=$!
 GOOD=yes
-.venv/bin/python -m pytest -q -p no:cacheprovider tests --ignore=tests/test_pipeline.py --deselect "$ONNX" || GOOD=no
+.venv/bin/python -m pytest -q -p no:cacheprovider tests --ignore=tests/test_pipeline.py --ignore=tests/test_demo.py --deselect "$ONNX" || GOOD=no
 wait $STUDY || GOOD=no
 tail -n 25 logs/tests-study.txt
 if [ $GOOD = no ]; then
