@@ -44,7 +44,7 @@ tail -f logs/main-*.out
 | 2/5 | signal numbers, fingerprints and windows | about 20 minutes |
 | 3/5 | the closed-form method, all its checks, the model file | about 10 minutes |
 | 4/5 | 128 comparison networks, three at a time | about 4 hours on an L40S |
-| 4/5, afterwards | the three later questions: does time alone give the signs away, fewer electrodes, and 10 networks that learn every turn of the band | about an hour |
+| 4/5, afterwards | the three later questions: does time alone give the signs away, fewer electrodes, and 10 networks that learn every turn of the band | about 45 minutes |
 | 5/5 | statistics, figures, tables | a minute |
 
 After stage 3 there is already a first `results_main.zip`. It is replaced at the end.

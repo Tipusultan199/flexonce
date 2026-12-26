@@ -35,17 +35,20 @@ The same networks gain 6.3 to 24.1 points when they also use the steps of FlexOn
 
 ### The band finds its own position
 
-![Left: the band is turned around the wrist in software. FlexOnce stays the same, the others fall to the level of guessing. Right: real wears in which the band sat in the same place, half an electrode away, or further away](docs/results/figures/any_position.png)
+![Left: the band is turned around the wrist in software. FlexOnce stays at 75%. A network trained with small turns falls to the level of guessing, a network trained with all turns stays at 63%. Right: real wears in which the band sat in the same place, half an electrode away, or further away](docs/results/figures/any_position.png)
 
 The band learns from ordinary movement how it sits. No gesture is needed for this. It found 99.8% of 2,034 simulated turns exactly, all the way round the wrist, and 98.5% when it was also put on the wrong way round.
 
 It also helps in real life. In 53 pairs of wears, from 21 people, the band really sat at least one electrode away from where it was the first time. There this step raises the accuracy from 49.9% to 68.5%. It is not perfect: in 4 of all 623 pairs it found a position far away, and most signs were lost.
+
+Could a network simply learn every position? I added this question after the main test. The contrastive network was trained again with random turns all the way round, and twice as long. It then reaches 63% in every position, 11.5 points less than FlexOnce.
 
 ### Also worth knowing
 
 - **Apple's benchmark.** Apple's [CPEP paper](https://arxiv.org/abs/2509.04699) asks how well muscle signals separate four kinds of recordings that were left out of the training, without any example from the wearer. The paper reports 53.6%. With the same protocol the contrastive network here reaches 66.2%, and 69.2% with the FlexOnce steps, which also use unlabeled movement of the wearer. FlexOnce alone reaches 55.3%. The published number is copied from the paper; its model was not run here.
 - **Silent when unsure.** If it answers only when one sign is clearly ahead, it answers in 48% of the moments and is right in 90.3% of them.
 - **Few people are enough.** Learned from 10 people it reaches 72.5%, from 142 people 74.6%.
+- **Half the electrodes.** With 8 electrodes instead of 16 it still reaches 72.1%, with 4 it reaches 61.2%.
 - **The other wrist.** Taught on one wrist and used on the other in the same session, it reaches 69.6%.
 - **Small and fast.** The model has 92,160 numbers (184 kB). One decision takes 0.8 ms on one CPU core with ONNX Runtime.
 
@@ -141,7 +144,7 @@ bash hpc/run_here.sh          # or: sbatch hpc/run.sbatch
 
 ## Limits
 
-People followed a video in a studio, the signs always came in the same order, and all hands were healthy. In 49% of the comparisons hand tracking confirmed only four of the five signs, and then only those four were used. The band is Meta's research device with 16 electrode pairs. In the recordings it sat in nearly the same way each time, so large turns are simulated. More in [docs/METHODS.md](docs/METHODS.md#limits).
+People followed a video in a studio, and all hands were healthy. The signs always came in the same order, but a check found no useful trace of it: from the time alone the method gets 25.4% right, where guessing gives 25%. In 49% of the comparisons hand tracking confirmed only four of the five signs, and then only those four were used. The band is Meta's research device with 16 electrode pairs. In the recordings it sat in nearly the same way each time, so large turns are simulated. More in [docs/METHODS.md](docs/METHODS.md#limits).
 
 ## Data and licenses
 

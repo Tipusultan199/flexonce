@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from flexonce.band import Band
-from flexonce.statistics import NETS, found_at
+from flexonce.statistics import ALL_TURNS, NETS, found_at
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "docs/results"
@@ -75,6 +75,15 @@ def test_real_wears(s, readme):
     assert all(v["FlexOnce"] > 0.6 for v in sizes if v["electrodes"] <= 2)
 
 
+def test_a_network_that_learns_every_position(s, readme):
+    (name,) = [m for m in s["methods"] if m.endswith(ALL_TURNS)]
+    row, better = _line(readme, "Could a network simply learn every position?"), s["turned"]["FlexOnce_better"][name]
+    everywhere = [round(100 * v["mean"]) for v in s["methods"][name]["careless"]]
+    assert len(everywhere) == 15 and set(everywhere) == {63} and "reaches 63% in every position" in row and "stays at 63%" in readme
+    assert f"{100 * better['difference']:.1f} points less than FlexOnce" in row and better["low"] > 0
+    assert round(100 * s["turned"]["methods"]["FlexOnce"]["mean"]) == 75 and "FlexOnce stays at 75%" in readme
+
+
 def test_also_worth_knowing(s, readme):
     b, row = s["benchmark"], _line(readme, "Apple's benchmark.")
     assert re.findall(r"[\d.]+%", row) == [f"{100 * v:.1f}%" for v in (s["published"]["linear probe"], b["contrastive network"]["accuracy"], b["contrastive network + our steps"]["accuracy"], b["FlexOnce"]["accuracy"])]
@@ -83,6 +92,8 @@ def test_also_worth_knowing(s, readme):
     few, row = s["fewer people"], _line(readme, "Few people are enough.")
     assert f"from 10 people it reaches {100 * few['10']['mean']:.1f}%, from {s['all training people']:.0f} people {100 * s['methods']['FlexOnce']['other wear, 1']['mean']:.1f}%" in row
     assert f"it reaches {100 * s['other wrist']['same session, 1']['mean']:.1f}%" in _line(readme, "The other wrist.")
+    half, quarter = (100 * s["fewer electrodes"][n]["mean"] for n in ("8", "4"))
+    assert f"it still reaches {half:.1f}%, with 4 it reaches {quarter:.1f}%" in _line(readme, "Half the electrodes.")
     device, row = s["export"]["runs"]["ONNX Runtime"], _line(readme, "Small and fast.")
     assert f"{s['model']['weights']:,} numbers ({s['model']['kilobytes']:.0f} kB)" in row and f"takes {device['ms_median']:.1f} ms" in row
 
@@ -101,7 +112,9 @@ def test_not_solved_yet(s, readme):
     assert 20 < s["study"]["minutes_apart"]["median"] < 40  # "about half an hour"
     soon, late = s["other day"]
     assert f"{100 * soon['accuracy']:.0f}% after {soon['hours']:.0f} hours, {100 * late['accuracy']:.0f}% after {late['hours'] / 24:.0f} days" in _line(readme, "Only two people came back on another day")
-    assert f"In {100 * (1 - s['study']['all_five']):.0f}% of the comparisons" in _line(readme, "confirmed only four of the five signs")
+    row, time = _line(readme, "confirmed only four of the five signs"), s["shortcuts"]["time"]["1"]
+    assert f"In {100 * (1 - s['study']['all_five']):.0f}% of the comparisons" in row
+    assert f"gets {100 * time['mean']:.1f}% right, where guessing gives 25%" in row and time["high"] < 0.27
 
 
 def test_the_moving_picture_and_the_demo_page_are_there():
