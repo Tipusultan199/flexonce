@@ -65,6 +65,16 @@ def test_the_position(s, readme):
     assert f"found {100 * r['put_on_exact']:.1f}% of {r['put_on']:,} simulated turns exactly" in row and f"{100 * r['mirrored_exact']:.1f}% when it was also put on the wrong way round" in row
 
 
+def test_real_wears(s, readme):
+    w, row = s["where needed"], _line(readme, "It also helps in real life.")
+    far, sizes = w["position"]["one electrode or more apart"], w["sizes"]
+    assert f"In {far['pairs']} pairs of wears, from {far['people']} people," in row
+    assert f"from {100 * far['methods']['without turning back']['mean']:.1f}% to {100 * far['methods']['FlexOnce']['mean']:.1f}%" in row and far["gain"]["low"] > 0
+    lost = [v for v in sizes if v["electrodes"] > 2]
+    assert f"in {sum(v['pairs'] for v in lost)} of all {s['study']['wear_pairs']} pairs" in row and all(v["FlexOnce"] < 0.4 for v in lost)
+    assert all(v["FlexOnce"] > 0.6 for v in sizes if v["electrodes"] <= 2)
+
+
 def test_also_worth_knowing(s, readme):
     b, row = s["benchmark"], _line(readme, "Apple's benchmark.")
     assert re.findall(r"[\d.]+%", row) == [f"{100 * v:.1f}%" for v in (s["published"]["linear probe"], b["contrastive network"]["accuracy"], b["contrastive network + our steps"]["accuracy"], b["FlexOnce"]["accuracy"])]
@@ -88,8 +98,9 @@ def test_not_solved_yet(s, readme):
     who = s["registration"]["who"]
     row = _line(readme, "Privacy.")
     assert all(f"out of {v['among']}" in row for v in who.values()) and f"in {100 * np.mean([v['right'] for v in who.values()]):.0f}% of cases" in row
-    if "minutes_apart" in s["study"]:
-        assert 20 < s["study"]["minutes_apart"]["median"] < 40  # "about half an hour"
+    assert 20 < s["study"]["minutes_apart"]["median"] < 40  # "about half an hour"
+    soon, late = s["other day"]
+    assert f"{100 * soon['accuracy']:.0f}% after {soon['hours']:.0f} hours, {100 * late['accuracy']:.0f}% after {late['hours'] / 24:.0f} days" in _line(readme, "Only two people came back on another day")
     assert f"In {100 * (1 - s['study']['all_five']):.0f}% of the comparisons" in _line(readme, "confirmed only four of the five signs")
 
 

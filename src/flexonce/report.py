@@ -254,7 +254,9 @@ def tables(s: dict) -> str:
             if g["pairs"]:
                 q = g["methods"]
                 t.append("| " + " | ".join([k, str(g["pairs"]), str(g["people"]), _pc(q["FlexOnce"]), _pc(q["without turning back"]), _diff(g["gain"]), *(_pc(q[a]) for a in also)]) + " |")
-        t += ["", "All distances that were found, in electrodes (22.5° each), and the pairs of wears: " + ", ".join(f"{v['electrodes']:g}: {v['pairs']}" for v in w["sizes"]) + "."]
+        t += ["", "Every distance that was found, in electrodes (22.5° each). 8 also stands for a band that was found the wrong way round. These are averages over pairs of wears, not over people. Where the signs are recognized only without this step, the distance was found wrongly.", "",
+              "| Distance | Pairs of wears | FlexOnce | without turning back |", "|---|---|---|---|"]
+        t += [f"| {v['electrodes']:g} | {v['pairs']} | {100 * v['FlexOnce']:.0f}% | {100 * v['without']:.0f}% |" for v in w["sizes"]]
         t += ["", "| Electrodes | Pairs of wears | People | FlexOnce | without dead-electrode repair | The repair adds |", "|---|---|---|---|---|---|"]
         t += [f"| {k} | {g['pairs']} | {g['people']} | {_pc(g['methods']['FlexOnce'])} | {_pc(g['methods']['without dead-electrode repair'])} | {_diff(g['gain'])} |" for k, g in w["contact"].items() if g["pairs"]]
     if s.get("other day"):

@@ -35,9 +35,11 @@ The same networks gain 6.3 to 24.1 points when they also use the steps of FlexOn
 
 ### The band finds its own position
 
-![Accuracy when the band is turned around the wrist: FlexOnce stays the same, the others fall to the level of guessing](docs/results/figures/any_position.png)
+![Left: the band is turned around the wrist in software. FlexOnce stays the same, the others fall to the level of guessing. Right: real wears in which the band sat in the same place, half an electrode away, or further away](docs/results/figures/any_position.png)
 
 The band learns from ordinary movement how it sits. No gesture is needed for this. It found 99.8% of 2,034 simulated turns exactly, all the way round the wrist, and 98.5% when it was also put on the wrong way round.
+
+It also helps in real life. In 53 pairs of wears, from 21 people, the band really sat at least one electrode away from where it was the first time. There this step raises the accuracy from 49.9% to 68.5%. It is not perfect: in 4 of all 623 pairs it found a position far away, and most signs were lost.
 
 ### Also worth knowing
 
@@ -51,7 +53,7 @@ The band learns from ordinary movement how it sits. No gesture is needed for thi
 
 - *Always listening.* At 5 false activations per hour of everyday activities it finds 24% of the signs after one example and 34% after five. That is more than each of the five comparisons, and far from enough for a product.
 - *Some people.* 57 of the 160 people reach 80%. The lowest is at 42%.
-- *Other days.* The two wears usually started about half an hour apart. Whether a sign still works after a week is not known.
+- *Other days.* The two wears usually started about half an hour apart. Only two people came back on another day: 76% after 23 hours, 63% after 34 days. Two people are not a result.
 - *Privacy.* The pattern of a wrist is personal. It picks the right person out of 177 in 91% of cases, so it should stay on the device.
 
 All tables, figures and intervals: [docs/results/RESULTS.md](docs/results/RESULTS.md).

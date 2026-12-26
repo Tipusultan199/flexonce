@@ -2,7 +2,7 @@
 
 Made by `flexonce report` from the result files; no number here was typed by hand.
 
-160 test people (300 wrists, 623 ordered pairs of wears), 5 folds; 15 other people were used for all design choices and are not in any number below. Data: 16,596 recordings, 267 hours, 1,499 wears; 21% of the wears have electrodes without contact. In 8% of the recordings the band lost short pieces of signal (0.22% of all time). Guessing gives 23%. Intervals: 95% over people.
+160 test people (300 wrists, 623 ordered pairs of wears), 5 folds; 15 other people were used for all design choices and are not in any number below. Data: 16,596 recordings, 267 hours, 1,499 wears; 21% of the wears have electrodes without contact. In 8% of the recordings the band lost short pieces of signal (0.22% of all time). Guessing gives 23%. Intervals: 95% over people. The two wears of a pair started 29 minutes apart (24 to 55 minutes in 90% of the pairs), and 42,845 windows of the new signs were used.
 
 ## Five new signs, band taken off and put on again
 
@@ -53,10 +53,67 @@ One example, other wear. *As usual*: random turns of the ring during training, v
 
 | Network | As usual | With our steps | Our steps add | Then compared with FlexOnce |
 |---|---|---|---|---|
-| exercise network | 68.7% (66.7 to 70.7) | 75.2% (73.2 to 77.1) |  | +0.6 points (+0.1 to +1.2) |
-| pose network | 51.1% (49.5 to 52.7) | 75.1% (73.2 to 76.9) |  | +0.5 points (-0.1 to +1.2) |
-| contrastive network | 69.8% (67.8 to 71.7) | 76.1% (74.1 to 78.0) |  | +1.5 points (+1.0 to +2.1) |
-| matching network | 67.3% (65.4 to 69.2) | 76.0% (74.1 to 77.9) |  | +1.5 points (+0.9 to +2.0) |
+| exercise network | 68.7% (66.7 to 70.7) | 75.2% (73.2 to 77.1) | +6.5 points (+5.7 to +7.4) | +0.6 points (+0.1 to +1.2) |
+| pose network | 51.1% (49.5 to 52.7) | 75.1% (73.2 to 76.9) | +24.1 points (+22.7 to +25.4) | +0.5 points (-0.1 to +1.2) |
+| contrastive network | 69.8% (67.8 to 71.7) | 76.1% (74.1 to 78.0) | +6.3 points (+5.3 to +7.3) | +1.5 points (+1.0 to +2.1) |
+| matching network | 67.3% (65.4 to 69.2) | 76.0% (74.1 to 77.9) | +8.7 points (+7.6 to +9.8) | +1.5 points (+0.9 to +2.0) |
+
+Every network was trained 2 times from different random starting points. The averages of these runs differ by at most 0.4 points.
+
+## Turned all the way round (simulated)
+
+The band of the later wear is turned in software. One example, right answers; both directions are averaged. The networks of the study saw random turns of up to 1.4 electrodes (32°) during training, about as in emg2pose (one electrode).
+
+| Method | not turned | 22.5° | 45° | 67.5° | 90° | 135° | 180° | average of all turns |
+|---|---|---|---|---|---|---|---|---|
+| **FlexOnce** | 74.6% | 74.6% | 74.6% | 74.6% | 74.6% | 74.6% | 74.6% | 74.6% (72.6 to 76.5) |
+| without turning back | 73.1% | 57.3% | 30.0% | 22.0% | 20.0% | 21.5% | 23.4% | 27.4% (26.7 to 28.1) |
+| exercise network | 68.7% | 66.7% | 57.3% | 39.4% | 25.2% |  |  |  |
+| contrastive network | 69.8% | 68.5% | 61.4% | 44.1% | 27.6% |  |  |  |
+| matching network | 67.3% | 65.8% | 57.4% | 40.7% | 27.2% |  |  |  |
+| pose network | 51.1% | 49.5% | 42.7% | 31.6% | 22.8% |  |  |  |
+
+## Real wears that sat differently (nothing simulated)
+
+How far apart the band sat in the two wears is known only from the fingerprints. If they were wrong, turning the ring back would lower the accuracy.
+
+| The band sat ... | Pairs of wears | People | FlexOnce | without turning back | Turning back adds | contrastive network |
+|---|---|---|---|---|---|---|
+| the same place | 486 | 146 | 75.1% (73.1 to 77.1) | 75.4% (73.3 to 77.4) | -0.3 points (-0.4 to -0.1) | 69.8% (67.8 to 71.7) |
+| half an electrode apart | 84 | 31 | 74.7% (69.2 to 80.0) | 72.0% (66.7 to 77.2) | +2.7 points (+0.5 to +4.9) | 71.2% (66.1 to 76.1) |
+| one electrode or more apart | 53 | 21 | 68.5% (60.6 to 75.9) | 49.9% (40.9 to 58.7) | +18.7 points (+8.2 to +28.3) | 67.0% (60.3 to 73.3) |
+
+Every distance that was found, in electrodes (22.5° each). 8 also stands for a band that was found the wrong way round. These are averages over pairs of wears, not over people. Where the signs are recognized only without this step, the distance was found wrongly.
+
+| Distance | Pairs of wears | FlexOnce | without turning back |
+|---|---|---|---|
+| 0 | 486 | 75% | 75% |
+| 0.5 | 84 | 75% | 72% |
+| 1 | 33 | 72% | 59% |
+| 1.5 | 12 | 67% | 39% |
+| 2 | 4 | 80% | 9% |
+| 6 | 2 | 21% | 29% |
+| 8 | 2 | 39% | 90% |
+
+| Electrodes | Pairs of wears | People | FlexOnce | without dead-electrode repair | The repair adds |
+|---|---|---|---|---|---|
+| all electrodes worked in both wears | 495 | 150 | 75.7% (73.5 to 77.7) | 75.4% (73.2 to 77.5) | +0.3 points (+0.1 to +0.4) |
+| an electrode without contact in at least one of them | 128 | 65 | 69.7% (65.9 to 73.4) | 68.8% (64.9 to 72.6) | +0.9 points (+0.0 to +1.8) |
+
+## Another day
+
+Only 2 of the 160 people put the band on again on another day, so these are single cases and not a result.
+
+| Time between the wears | Pairs of wears | FlexOnce | The same person within one day |
+|---|---|---|---|
+| 23 hours | 2 | 76% | no such pair |
+| 34 days | 24 | 63% | 64% (16 pairs) |
+
+## Shortcut check
+
+The signs were always shown in the same order, about 20 seconds each, in two recordings. Two things other than the hand could give them away.
+
+- *The recording itself.* Then signs from the same recording would be mixed up more often. A sign was taken for a certain other sign of the same recording in 5.0% of the moments, and for a certain sign of the other recording in 7.6%.
 
 ## Self-registration (no hand signs needed for these checks)
 
@@ -75,6 +132,8 @@ One example, other wear. *As usual*: random turns of the ring during training, v
 
 | Condition | Accuracy |
 |---|---|
+| Left wrists | 73.8% (71.4 to 76.0) |
+| Right wrists | 75.5% (73.1 to 77.8) |
 | Band worn for 10 seconds before | 69.8% (67.6 to 72.0) |
 | Band worn for 20 seconds before | 70.6% (68.4 to 72.7) |
 | Band worn for 30 seconds before | 70.3% (68.0 to 72.4) |
@@ -173,9 +232,9 @@ The protocol of the paper: windows of 2 seconds without overlap, a linear classi
 | contrastive network + our steps | 69.2% (66.8 to 71.6) |
 | contrastive network | 66.2% (62.6 to 68.0) |
 | matching network + our steps | 66.6% (63.2 to 68.9) |
-| matching network | 63.4% (60.0 to 66.1) |
+| matching network | 63.4% (60.1 to 66.1) |
 | pose network + our steps | 67.8% (64.6 to 70.4) |
-| pose network | 60.8% (58.6 to 64.0) |
+| pose network | 60.8% (58.7 to 64.0) |
 
 ## Differences between people
 
