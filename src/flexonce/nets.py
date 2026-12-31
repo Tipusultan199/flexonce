@@ -15,7 +15,7 @@ import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
-from functools import cache
+from functools import lru_cache
 
 import numpy as np
 import torch
@@ -88,7 +88,7 @@ class Encoder(nn.Module):
         return self.norm(h) if self.goal == "classes" else self.out(self.norm(h))
 
 
-@cache
+@lru_cache(maxsize=None)
 def _matrix(dead: tuple[bool, ...], turn: float, mirrored: bool) -> np.ndarray:
     """``Wear.matrix``, but every combination is calculated only once (many wears share theirs)."""
     return straightener(np.array(dead), turn, mirrored)

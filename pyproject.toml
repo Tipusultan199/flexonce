@@ -42,3 +42,7 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501", "E702", "E741", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+# The results in docs/results carry the fingerprint of this file, so it stays as it was in the study.
+"src/flexonce/nets.py" = ["UP033"]
